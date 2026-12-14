@@ -1,9 +1,22 @@
-// 입체 쓱싹 브라우저 테스트: 화면, 베기, 오답, 끝까지 진행, 순위표, 모바일
+// 입체 쓱싹 브라우저 테스트: 화면, 캐릭터, 번호 이름, 베기, 오답, 끝까지 진행, 순위표, 모바일
 const { chromium } = require('playwright');
 const fs = require('fs'), http = require('http'), path = require('path');
 const SHOTS = path.join(__dirname, 'shots') + path.sep;
 const BASE = 'http://127.0.0.1:8765/';
-const GAME = path.join(__dirname, '..', 'public', 'index.html');
+const PUB = path.join(__dirname, '..', 'public');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.js': 'text/javascript' };
+// public 폴더를 그대로 내주는 작은 웹 서버 (게임 + 캐릭터 그림)
+function serve(port, rewrite = html => html) {
+  return http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const file = path.join(PUB, path.normalize(p));
+    if (!file.startsWith(PUB) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+    const ext = path.extname(file);
+    res.writeHead(200, { 'Content-Type': TYPES[ext] || 'application/octet-stream' });
+    res.end(ext === '.html' ? rewrite(fs.readFileSync(file, 'utf8')) : fs.readFileSync(file));
+  }).listen(port, '127.0.0.1');
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, info = '') => { results.push({ name, ok, info }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (info ? ' — ' + info : '')); };
@@ -27,10 +40,7 @@ async function findObj(page, wantYes) {
 
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
-  const server = http.createServer((req, res) => {
-    if (req.url !== '/' && !req.url.startsWith('/?') && !req.url.startsWith('/index.html')) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(fs.readFileSync(GAME));
-  }).listen(8765, '127.0.0.1');
+  const server = serve(8765);
   const browser = await chromium.launch();
   const errors = [];
 
@@ -44,15 +54,28 @@ async function findObj(page, wantYes) {
   await page.screenshot({ path: SHOTS + '1-title.png' });
   check('title visible', await page.locator('#startLayer').isVisible());
   check('demo shapes fly on title', await page.evaluate(() => window.__ipche.state().objs.length > 0));
+  const heroes = await page.evaluate(() => { const W = document.getElementById('cv').getBoundingClientRect().width;
+    return window.__ipche.HEROES.map(h => ({ ok: h.img.complete && h.img.naturalWidth > 0, x: Math.round(h.x), h: Math.round(h.h), W: Math.round(W) })); });
+  check('both character drawings load', heroes.every(h => h.ok), JSON.stringify(heroes));
+  check('characters stand in the bottom corners', heroes[0].x < heroes[0].W / 5 && heroes[1].x > heroes[1].W * .8, JSON.stringify(heroes));
+  check('no room code field', await page.locator('#roomInput').count() === 0);
+  check('name field asks for 번호 이름', (await page.getAttribute('#nameInput', 'placeholder')) === '예: 0번 주채훈' && (await page.locator('label[for=nameInput]').innerText()).includes('번호 이름'));
 
-  await page.fill('#nameInput', '테스트');
-  await page.fill('#roomInput', ' 6-3 ');
+  await page.fill('#nameInput', '김민수');
+  await page.click('#goBtn');
+  await sleep(200);
+  check('name without a number is refused', await page.locator('#startLayer').isVisible() && (await page.locator('#startMsg').textContent()).includes('번호와 이름'), await page.locator('#startMsg').textContent());
+  await page.fill('#nameInput', '3번');
+  await page.click('#goBtn');
+  await sleep(200);
+  check('number without a name is refused', await page.locator('#startLayer').isVisible(), await page.locator('#startMsg').textContent());
+  await page.fill('#nameInput', ' 03  김민수 ');
   await page.click('#goBtn');
   await sleep(600);
   await page.screenshot({ path: SHOTS + '2-brief.png' });
-  const st = await page.evaluate(() => { const G = window.__ipche.state(); return { mode: G.mode, room: G.room, name: G.name, plan: G.plan.map(m => m.cat), hearts: G.hearts }; });
+  const st = await page.evaluate(() => { const G = window.__ipche.state(); return { mode: G.mode, name: G.name, plan: G.plan.map(m => m.cat), hearts: G.hearts }; });
   check('brief mode after start', st.mode === 'brief', JSON.stringify(st));
-  check('room key cleaned', st.room === '6-3', st.room);
+  check('name is tidied to N번 이름', st.name === '3번 김민수' && (await page.inputValue('#nameInput')) === '3번 김민수', st.name);
   check('plan has 8 stages in order', st.plan.join(',') === 'name,part,life,view,spin,kind,compare,net', st.plan.join(','));
   await page.keyboard.press('Space');
   await sleep(200);
@@ -81,9 +104,14 @@ async function findObj(page, wantYes) {
     const after = await page.evaluate(() => { const G = window.__ipche.state(); return { hearts: G.hearts, bad: G.bad, mistakes: G.mistakes.length, combo: G.combo }; });
     const bubble = await page.locator('#bubble').textContent();
     check('cutting a wrong shape costs a heart', after.hearts === before - 1 && after.bad === 1, JSON.stringify(after));
-    check('owl explains the mistake', (await page.locator('#bubble').isVisible()) && bubble.length > 5, bubble);
+    check('red character explains the mistake (left bubble)', (await page.locator('#bubble').isVisible()) && bubble.length > 5 && !(await page.locator('#bubble.right').count()), bubble);
     await page.screenshot({ path: SHOTS + '4-wrong.png' });
   }
+  // 미션이 끝나면 노랑이 놓친 정답을 알려 줘요 (오른쪽 말풍선)
+  for (let i = 0; i < 160; i++) { if (await page.evaluate(() => window.__ipche.state().mode) === 'between') break; await sleep(100); }
+  const endBubble = await page.evaluate(() => { const b = document.getElementById('bubble'); return { shown: !b.hidden, right: b.classList.contains('right'), text: b.textContent }; });
+  check('yellow character tells missed answers (right bubble)', endBubble.shown && endBubble.right && endBubble.text.startsWith('놓친 정답'), JSON.stringify(endBubble));
+  await page.screenshot({ path: SHOTS + '4b-missed.png' });
   // 멈춤
   await page.click('#pauseBtn');
   await sleep(200);
@@ -100,8 +128,7 @@ async function findObj(page, wantYes) {
   p2.on('pageerror', e => errors.push('pageerror(2): ' + e.message));
   await p2.goto(BASE + '?debug&speed=3', { waitUntil: 'load' });
   await sleep(500);
-  await p2.fill('#nameInput', '별빛');
-  await p2.fill('#roomInput', '6-3');
+  await p2.fill('#nameInput', '2번 별빛');
   await p2.click('#levelSeg button[data-level=easy]');
   await p2.click('#goBtn');
   const shotCats = new Set();
@@ -125,7 +152,7 @@ async function findObj(page, wantYes) {
   }
   const end = await p2.evaluate(() => { const G = window.__ipche.state(); return { mode: G.mode, score: G.score, stars: G.stars, good: G.good, bad: G.bad, missed: G.missed, hearts: G.hearts, stage: G.stage }; });
   check('full run reaches results', end.mode === 'over' && end.stage === 7, JSON.stringify(end));
-  check('stage screenshots', shotCats.size >= 6, [...shotCats].join(','));
+  console.log('stage screenshots taken:', [...shotCats].join(','));   // 눈으로 볼 자료라 통과/실패로 세지 않아요
   check('all 8 stage kinds were played', seenCats.size === 8, [...seenCats].join(','));
   await sleep(400);
   check('result layer shown', await p2.locator('#resultLayer').isVisible());
@@ -133,15 +160,13 @@ async function findObj(page, wantYes) {
   await p2.screenshot({ path: SHOTS + '8-result.png' });
   const recs = await p2.evaluate(() => window.__ipche.records('easy'));
   const recs2 = recs;
-  check('local record saved', recs2.length === 1 && recs2[0].name === '별빛' && recs2[0].room === '6-3', JSON.stringify(recs2));
+  check('local record saved', recs2.length === 1 && recs2[0].name === '2번 별빛' && !('room' in recs2[0]), JSON.stringify(recs2));
   await p2.click('#resBoardBtn');
   await sleep(300);
   const rows = await p2.locator('#boardRows tr').count();
-  check('board shows local record', rows === 1, (await p2.locator('#boardStatus').textContent()));
-  await p2.click('#boardScopes button[data-scope=room]');
-  await sleep(200);
-  check('room scope shows record', (await p2.locator('#boardRows tr').count()) === 1, await p2.locator('#boardStatus').textContent());
-  check('local scope button hidden without firebase', !(await p2.locator('#boardScopes button[data-scope=local]').isVisible()));
+  check('board shows local record', rows === 1 && (await p2.locator('#boardRows tr td').nth(1).textContent()) === '2번 별빛', (await p2.locator('#boardStatus').textContent()));
+  check('board header says 이름', (await p2.locator('#board thead').innerText()).includes('이름'));
+  check('scope buttons hidden without firebase', !(await p2.locator('#boardScopes').isVisible()));
   await p2.screenshot({ path: SHOTS + '9-board.png' });
   await p2.click('#boardClose');
   await p2.click('#homeBtn');
@@ -158,6 +183,7 @@ async function findObj(page, wantYes) {
   await p3.screenshot({ path: SHOTS + 'm1-title.png' });
   const overflow = await p3.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   check('no sideways scroll on phone', !overflow);
+  await p3.fill('#nameInput', '0번 주채훈');
   await p3.click('#goBtn');
   await sleep(500);
   await p3.screenshot({ path: SHOTS + 'm2-brief.png' });

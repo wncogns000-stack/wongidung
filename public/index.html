@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>입체 쓱싹</title>
-<meta name="claude:search" content="원기둥, 원뿔, 구를 익히는 6학년 수학 베기 게임입니다. 미션 문장을 읽고 밤하늘로 날아오르는 입체도형과 물건, 전개도 가운데 조건에 맞는 것만 마우스나 손가락으로 그어서 벱니다. 틀리면 부엉이가 이유를 알려 주고, 끝나면 별점과 오답 노트, 순위표를 보여 줍니다. 과일 베기 게임을 닮은 교육용 아케이드 게임입니다.">
+<meta name="claude:search" content="원기둥, 원뿔, 구를 익히는 6학년 수학 베기 게임입니다. 미션 문장을 읽고 밤하늘로 날아오르는 입체도형과 물건, 전개도 가운데 조건에 맞는 것만 마우스나 손가락으로 그어서 벱니다. 틀리면 손그림 캐릭터가 이유를 알려 주고, 끝나면 별점과 오답 노트, 순위표를 보여 줍니다. 과일 베기 게임을 닮은 교육용 아케이드 게임입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
@@ -56,7 +56,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .seg button[aria-pressed=true]{background:var(--ink)!important;border-color:var(--ink)!important;color:#fff!important}
 .hint{min-height:20px;margin:6px 0 0;font-size:13px;color:var(--muted)}
 .warn{color:#c2334d!important;font-weight:700}
-.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px}
 .fields label{display:grid;gap:4px;font-size:13px;font-weight:700}
 .fields small{font-weight:400;color:var(--muted)}
 .fields input{width:100%;min-height:44px;padding:8px 10px;border:2px solid #d6daec;border-radius:12px;background:#fff;color:var(--ink);font-size:16px}
@@ -74,6 +74,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .toast{position:absolute;left:50%;top:14%;z-index:3;transform:translateX(-50%);margin:0;padding:10px 20px;border-radius:99px;background:#fff;color:var(--ink);font:400 clamp(18px,3vw,24px)/1.2 var(--display);white-space:nowrap;box-shadow:0 5px 0 #0a1030;pointer-events:none}
 .bubble{position:absolute;left:14px;bottom:120px;z-index:3;width:max-content;max-width:min(340px,calc(100% - 28px));margin:0;padding:10px 14px;border-radius:16px 16px 16px 4px;background:#fff;color:var(--ink);font-size:15px;line-height:1.45;box-shadow:0 4px 0 #0a1030;pointer-events:none;word-break:keep-all}
 .bubble.bad{background:#ffe8ec}
+.bubble.right{left:auto;right:14px;border-radius:16px 16px 4px 16px}
 .center{text-align:center}
 .score{margin:2px 0 0!important;font:400 clamp(40px,8vw,56px)/1 var(--display);color:var(--ink)!important}
 .stars{display:flex;justify-content:center;gap:3px;margin:10px 0}
@@ -167,10 +168,9 @@ td small{display:block;font-size:13px;color:var(--muted)}
           </div>
           <p id="levelNote" class="hint"></p>
           <div class="fields">
-            <label for="nameInput">별명<input id="nameInput" maxlength="10" placeholder="실명 대신 별명"></label>
-            <label for="roomInput"><span>반 코드 <small>(선택)</small></span><input id="roomInput" maxlength="20" placeholder="예: 6-3"></label>
+            <label for="nameInput">번호 이름<input id="nameInput" maxlength="12" placeholder="예: 0번 주채훈"></label>
           </div>
-          <p id="startMsg" class="hint">같은 반 코드를 쓰면 우리 반 순위를 따로 볼 수 있어요.</p>
+          <p id="startMsg" class="hint">번호와 이름이 순위표에 그대로 나와요.</p>
           <button class="go" type="submit" id="goBtn">시작하기</button>
         </form>
       </div>
@@ -209,12 +209,11 @@ td small{display:block;font-size:13px;color:var(--muted)}
     <button type="button" data-level="hard" aria-pressed="false">어려움</button>
   </div>
   <div class="seg" id="boardScopes" role="group" aria-label="순위표 범위">
-    <button type="button" data-scope="all" aria-pressed="true">전체</button>
-    <button type="button" data-scope="room" aria-pressed="false">우리 반</button>
+    <button type="button" data-scope="all" aria-pressed="true">온라인</button>
     <button type="button" data-scope="local" aria-pressed="false">이 기기</button>
   </div>
   <p id="boardStatus" class="hint"></p>
-  <table><thead><tr><th scope="col">순위</th><th scope="col">별명</th><th scope="col">점수</th><th scope="col">별</th></tr></thead><tbody id="boardRows"></tbody></table>
+  <table><thead><tr><th scope="col">순위</th><th scope="col">이름</th><th scope="col">점수</th><th scope="col">별</th></tr></thead><tbody id="boardRows"></tbody></table>
   <p id="boardEmpty" class="hint center" hidden>아직 기록이 없어요.</p>
 </dialog>
 <script>
@@ -243,7 +242,7 @@ const STAGES = [
 
 // 미션 목록
 //  text: 미션 문장 · yes: 베어야 하는 것 · no: 베면 안 되는 것
-//  why: 잘못 베었을 때 부엉이가 해 주는 말 · tag: 한 판에 비슷한 미션이 겹치지 않게 묶는 이름
+//  why: 잘못 베었을 때 캐릭터가 해 주는 말 · tag: 한 판에 비슷한 미션이 겹치지 않게 묶는 이름
 //  upright: 도형을 똑바로 세워서 날려요 · levels: 이 난이도에서만 나와요 · art: 미션 카드 그림
 const MISSIONS = [
   {cat:'name', tag:'cyl', text:'원기둥만 쓱싹!', yes:['cylinder'], no:['cone','sphere'],
@@ -379,7 +378,7 @@ const store = {
 };
 
 const ui = {};
-for (const id of ['cv','arena','stageNo','missionText','score','combo','hearts','time','timeFill','bubble','toast','brief','bcard','briefChip','briefArt','briefText','briefFill','startLayer','startForm','levelSeg','levelNote','nameInput','roomInput','startMsg','pauseLayer','resumeBtn','quitBtn','pauseBoardBtn','resultLayer','resKicker','resScore','resStars','resStats','resBest','resRank','reviewList','againBtn','homeBtn','resBoardBtn','soundBtn','boardBtn','pauseBtn','board','boardClose','boardLevels','boardScopes','boardStatus','boardRows','boardEmpty']) ui[id] = $(id);
+for (const id of ['cv','arena','stageNo','missionText','score','combo','hearts','time','timeFill','bubble','toast','brief','bcard','briefChip','briefArt','briefText','briefFill','startLayer','startForm','levelSeg','levelNote','nameInput','startMsg','pauseLayer','resumeBtn','quitBtn','pauseBoardBtn','resultLayer','resKicker','resScore','resStars','resStats','resBest','resRank','reviewList','againBtn','homeBtn','resBoardBtn','soundBtn','boardBtn','pauseBtn','board','boardClose','boardLevels','boardScopes','boardStatus','boardRows','boardEmpty']) ui[id] = $(id);
 const cv = ui.cv, ctx = cv.getContext('2d');
 
 // ─── 도형 그리기 (u = 도형 크기의 절반쯤 되는 길이) ───
@@ -622,14 +621,18 @@ for (const m of MISSIONS) for (const k of [...m.yes, ...m.no]) {
 }
 
 // ─── 게임 상태 ───
-const fresh = () => ({mode:'title', level:'normal', name:'', room:'', plan:[], stage:0, mission:null,
+const fresh = () => ({mode:'title', level:'normal', name:'', plan:[], stage:0, mission:null,
   t:0, waves:[], waveIdx:0, briefT:0, briefMax:1, betweenT:0, resumeTo:null,
   score:0, combo:0, best:0, good:0, bad:0, missed:0, stars:0, starMap:[], hearts:0, mistakes:[],
   sGood:0, sBad:0, sMiss:0, sTargets:0, sMissKinds:{}, objs:[], stroke:null, trail:[]});
 let G = fresh();
 let LV = LEVELS.normal, selLevel = 'normal';
 const fx = {halves:[], parts:[], pops:[], marks:[], flash:0, shake:0};
-const owl = {x:0, y:0, s:1, mood:'idle', until:0};
+// 손그림 캐릭터 둘: 빨강은 왼쪽에서 틀린 이유를, 노랑은 오른쪽에서 놓친 정답을 알려 줘요.
+// 그림을 바꾸려면 img 폴더의 두 PNG(배경이 투명한 그림)를 바꾸면 돼요.
+const HEROES = [{src:'img/hero-red.png', side:-1}, {src:'img/hero-yellow.png', side:1}]
+  .map(h => Object.assign(h, {img:new Image(), x:0, y:0, h:0, mood:'idle', until:0, t0:0}));
+for (const h of HEROES) h.img.src = h.src;
 let W = 1, H = 1, DPR = 1, clock = 0, last = 0, demoT = .5, sayUntil = 0, toastUntil = 0, heartsShown = '';
 const bg = document.createElement('canvas'), bgx = bg.getContext('2d');
 let twinkles = [];
@@ -709,9 +712,10 @@ function resize(){
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   for (const o of G.objs) { o.x *= W / oldW; o.vx *= W / oldW; o.y *= H / oldH; o.vy *= H / oldH; o.g *= H / oldH; }
-  owl.s = clamp(Math.min(W, H) / 560, .6, 1.05);
-  owl.x = 16 + 36 * owl.s; owl.y = H - 24 * owl.s;
-  ui.bubble.style.bottom = Math.round(H - owl.y + 94 * owl.s) + 'px';
+  const hh = clamp(H * (W > 700 ? .27 : .21), 72, 190);   // 캐릭터 키
+  for (const h of HEROES) { h.h = hh; h.y = H - 6; }
+  HEROES[0].x = 8 + hh * .22; HEROES[1].x = W - 8 - hh * .25;
+  ui.bubble.style.bottom = Math.round(hh + 14) + 'px';
   paintBackground();
   const n = clamp(Math.round(W * H / 14000), 24, 90);
   twinkles = Array.from({length:n}, () => ({x:rand(0, W), y:rand(0, H * .62), r:rand(.7, 1.8), ph:rand(0, 6.3), sp:rand(1.2, 3)}));
@@ -758,59 +762,32 @@ function paintBackground(){
   b.beginPath(); b.arc(sx, sy - 41 * k, 4 * k, 0, Math.PI * 2); b.fill();
   hill(b, H * .8, H * .04, 2.2, 2.1, '#203364');
   hill(b, H * .9, H * .025, 1.6, 4.2, '#17244b');
-  // 부엉이가 앉는 나뭇가지
-  const s = owl.s, y = owl.y + 3 * s;
-  b.strokeStyle = '#5b4033'; b.lineCap = 'round'; b.lineWidth = 9 * s;
-  b.beginPath(); b.moveTo(-10, y + 6 * s); b.quadraticCurveTo(owl.x, y + 2 * s, owl.x + 52 * s, y - 6 * s); b.stroke();
-  b.fillStyle = '#3f7a63';
-  for (const [dx, dy, rot] of [[50, -10, -.6], [42, 2, .5], [58, -2, .1]]) { b.beginPath(); b.ellipse(owl.x + dx * s, y + dy * s, 9 * s, 4.5 * s, rot, 0, Math.PI * 2); b.fill(); }
 }
 
 // ─── 그리기 ───
-function drawOwl(){
-  if (clock > owl.until) owl.mood = 'idle';
-  const mood = owl.mood;
-  ctx.save();
-  ctx.translate(owl.x, owl.y); ctx.scale(owl.s, owl.s);
-  const bob = RM ? 0 : Math.sin(clock * 2.1) * 1.5;
-  const hop = mood === 'happy' && !RM ? -Math.abs(Math.sin(clock * 14)) * 4 : 0;
-  ctx.translate(0, bob + hop);
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const line = (w = 2.6) => { ctx.lineWidth = w; ctx.strokeStyle = INK; ctx.stroke(); };
-  ctx.fillStyle = '#ffb35e';
-  for (const x of [-9, 9]) { ctx.beginPath(); ctx.ellipse(x, 1, 6, 3.5, 0, 0, Math.PI * 2); ctx.fill(); line(2); }
-  ctx.fillStyle = '#86603f';
-  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 11, -66); ctx.lineTo(s * 24, -84); ctx.lineTo(s * 27, -58); ctx.closePath(); ctx.fill(); line(); }
-  ctx.beginPath(); ctx.ellipse(0, -36, 29, 37, 0, 0, Math.PI * 2); ctx.fillStyle = '#a27a57'; ctx.fill(); line();
-  ctx.beginPath(); ctx.ellipse(0, -24, 19, 22, 0, 0, Math.PI * 2); ctx.fillStyle = '#f2dfc2'; ctx.fill();
-  ctx.strokeStyle = '#c9a47e'; ctx.lineWidth = 2;
-  for (const [x, y] of [[-7, -30], [5, -30], [-1, -21], [-8, -13], [6, -13]]) { ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.lineTo(x, y + 3); ctx.lineTo(x + 3, y); ctx.stroke(); }
-  const flap = mood === 'happy' && !RM ? Math.sin(clock * 18) * .35 : mood === 'oops' ? .3 : 0;
-  for (const s of [-1, 1]) {
-    ctx.save(); ctx.translate(s * 24, -46); ctx.rotate(s * (.18 + flap));
-    ctx.beginPath(); ctx.ellipse(0, 13, 9, 22, 0, 0, Math.PI * 2); ctx.fillStyle = '#7e5a3d'; ctx.fill(); line();
+function drawHeroes(){
+  for (const h of HEROES) {
+    if (clock > h.until) h.mood = 'idle';
+    const img = h.img;
+    if (!img.complete || !img.naturalWidth) continue;
+    const w = h.h * img.naturalWidth / img.naturalHeight, k = clock - h.t0;
+    let lift = 0, tilt = 0, sy = 1;
+    if (!RM) {
+      const ph = h.side > 0 ? 1.7 : 0;
+      lift = Math.sin(clock * 2 + ph) * 1.5;
+      tilt = Math.sin(clock * 1.3 + ph) * .03;
+      if (h.mood === 'happy') { lift -= Math.abs(Math.sin(k * 11)) * h.h * .07; sy = 1 + Math.sin(k * 22) * .03; }
+      else if (h.mood === 'cheer') { lift -= Math.abs(Math.sin(k * 8)) * h.h * .13; tilt += Math.sin(k * 8) * .09; }
+      else if (h.mood === 'oops') tilt += Math.sin(k * 30) * .1 * Math.max(0, 1 - k / .8);
+      else if (h.mood === 'talk') { tilt -= h.side * .07; lift -= Math.abs(Math.sin(k * 9)) * 2.5; }
+    }
+    ctx.save();
+    ctx.fillStyle = 'rgba(4,8,28,.4)';
+    ctx.beginPath(); ctx.ellipse(h.x, h.y, w * .34 * (1 + lift / h.h), Math.max(3, h.h * .025), 0, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(h.x, h.y + lift); ctx.rotate(tilt); ctx.scale(2 - sy, sy);
+    ctx.drawImage(img, -w / 2, -h.h, w, h.h);
     ctx.restore();
   }
-  ctx.fillStyle = '#f7e9d4';
-  ctx.beginPath(); ctx.arc(-12, -54, 14, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(12, -54, 14, 0, Math.PI * 2); ctx.fill();
-  const blink = mood === 'idle' && clock % 4.2 > 4.05;
-  for (const ex of [-12, 12]) {
-    if (mood === 'happy') { ctx.beginPath(); ctx.arc(ex, -51, 6.5, Math.PI * 1.1, Math.PI * 1.9); line(3); }
-    else if (blink) { ctx.beginPath(); ctx.moveTo(ex - 6, -54); ctx.lineTo(ex + 6, -54); line(3); }
-    else {
-      const big = mood === 'oops' ? 1.15 : 1;
-      ctx.beginPath(); ctx.arc(ex, -54, 9.5 * big, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); line(2);
-      ctx.beginPath(); ctx.arc(ex + (mood === 'oops' ? 0 : 1.5), -53.5, mood === 'oops' ? 4 : 5.2, 0, Math.PI * 2); ctx.fillStyle = '#221b30'; ctx.fill();
-      ctx.beginPath(); ctx.arc(ex + 3, -56, 1.8, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
-    }
-  }
-  ctx.beginPath(); ctx.moveTo(-4.5, -47); ctx.lineTo(4.5, -47); ctx.lineTo(0, -39); ctx.closePath(); ctx.fillStyle = '#ffb35e'; ctx.fill(); line(2);
-  if (mood === 'oops') {
-    ctx.font = `30px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.strokeText('!', 36, -74); ctx.fillStyle = '#ff6b81'; ctx.fillText('!', 36, -74);
-  }
-  ctx.restore();
 }
 function drawObj(o){
   ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.a);
@@ -879,7 +856,7 @@ function render(){
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
-  drawOwl();
+  drawHeroes();
   ctx.save();
   if (fx.shake > 0 && !RM) ctx.translate(rand(-4, 4) * fx.shake / .3, rand(-3, 3) * fx.shake / .3);
   for (const o of G.objs) if (o.wait <= 0) drawObj(o);
@@ -924,9 +901,13 @@ function updateFx(dt){
   fx.pops = fx.pops.filter(p => p.age < .9);
   fx.flash = Math.max(0, fx.flash - dt); fx.shake = Math.max(0, fx.shake - dt);
 }
-function setOwl(mood, sec){ owl.mood = mood; owl.until = clock + sec; }
-function say(text, bad = false, sec = 2.8){
-  ui.bubble.textContent = text; ui.bubble.classList.toggle('bad', bad); ui.bubble.hidden = false; sayUntil = clock + sec;
+function setHero(i, mood, sec){ const h = HEROES[i]; h.mood = mood; h.until = clock + sec; h.t0 = clock; }
+function setHeroes(mood, sec){ HEROES.forEach((_, i) => setHero(i, mood, sec)); }
+// who: 0이면 왼쪽 빨강, 1이면 오른쪽 노랑이 말해요
+function say(text, bad = false, sec = 2.8, who = 0){
+  ui.bubble.textContent = text; ui.bubble.classList.toggle('bad', bad); ui.bubble.classList.toggle('right', who === 1);
+  ui.bubble.hidden = false; sayUntil = clock + sec;
+  setHero(who, 'talk', Math.min(sec, 1.4));
 }
 function toast(text, sec = 1.3){ ui.toast.textContent = text; ui.toast.hidden = false; toastUntil = clock + sec; }
 
@@ -1008,9 +989,9 @@ function endStage(){
   endStroke();
   const perfect = G.sTargets > 0 && G.sGood === G.sTargets && G.sBad === 0;
   G.starMap[G.stage] = perfect;
-  if (perfect) { G.stars++; G.score += PTS.perfect; Sound.clear(); }
+  if (perfect) { G.stars++; G.score += PTS.perfect; Sound.clear(); setHeroes('cheer', 1.2); }
   toast(perfect ? `완벽해요! ★ +${PTS.perfect}` : `정답 ${G.sGood}/${G.sTargets}${G.sBad ? ' · 실수 ' + G.sBad : ''}`, 1.5);
-  if (G.sMiss > 0) say('놓친 정답: ' + Object.entries(G.sMissKinds).map(([k, n]) => `${KINDS[k].name} ${n}개`).join(', '), false, 2.2);
+  if (G.sMiss > 0) say('놓친 정답: ' + Object.entries(G.sMissKinds).map(([k, n]) => `${KINDS[k].name} ${n}개`).join(', '), false, 2.2, 1);
   G.mode = 'between'; G.betweenT = 1.6;
   hud();
 }
@@ -1048,7 +1029,7 @@ function slice(o, ang){
     if (s.hits >= 2) pop(o.x, o.y - o.u * .9 - 30, `${s.hits}개 한 번에!`, '#fff1a8', 19);
     if (G.combo % 10 === 0) toast(`콤보 ${G.combo}!`, .9);
     sparkle(o, true);
-    setOwl('happy', .7);
+    setHeroes('happy', .7);
     Sound.good(G.combo);
   } else {
     G.bad++; G.sBad++; G.combo = 0; s.hits = 0;
@@ -1062,7 +1043,7 @@ function slice(o, ang){
     const why = G.mission.why?.[o.kind] || `${name}${batchim(name) ? '이에요' : '예요'}.`;
     say(why, true);
     G.mistakes.push({text:G.mission.text, kind:o.kind, why});
-    setOwl('oops', 1.6);
+    setHero(1, 'oops', .9);
     Sound.bad();
     if (G.hearts <= 0) { hud(); finish(false); return; }
   }
@@ -1143,30 +1124,40 @@ function setLevel(level){
   ui.levelNote.textContent = LEVELS[level].note;
   if (G.mode === 'title') { G.level = level; LV = LEVELS[level]; hud(); }
 }
-function roomKey(s){ return (s || '').normalize('NFC').toLowerCase().replace(/\s+/g, '').replace(/[^0-9a-z가-힣_-]/g, '').slice(0, 20); }
 function cleanName(s){
-  // 순위표 규칙과 똑같이 UTF-16 10칸까지만 써요. 이모지는 2칸이고, 반으로 자르지 않아요.
+  // 순위표 규칙과 똑같이 UTF-16 12칸까지만 써요. 이모지는 2칸이고, 반으로 자르지 않아요.
   let out = '';
-  for (const ch of (s || '').normalize('NFC').replace(/\s+/g, ' ').trim()) { if (out.length + ch.length > 10) break; out += ch; }
+  for (const ch of (s || '').normalize('NFC').replace(/\s+/g, ' ').trim()) { if (out.length + ch.length > 12) break; out += ch; }
   return out.trim();
 }
-function saveSettings(){ store.set('settings', {name:ui.nameInput.value, room:ui.roomInput.value, level:selLevel, sound:Sound.on}); }
+// '3 김민수', '3번김민수', '03번 김민수' → '3번 김민수'. 번호나 이름이 없으면 null.
+function parseName(s){
+  const m = cleanName(s).match(/^(\d{1,2})\s*(.*)$/);
+  if (!m) return null;
+  const who = m[2].replace(/^번\s*/, '').trim();
+  return who ? cleanName(`${Number(m[1])}번 ${who}`) : null;
+}
+const NAME_HINT = '번호와 이름이 순위표에 그대로 나와요.';
+function saveSettings(){ store.set('settings', {name:ui.nameInput.value, level:selLevel, sound:Sound.on}); }
 function clearFx(){ fx.halves = []; fx.parts = []; fx.pops = []; fx.marks = []; fx.flash = 0; fx.shake = 0; }
 function startGame(){
-  const typed = cleanName(ui.nameInput.value);
-  if (/[<>@]|https?:|www\.|\d{3,4}[-\s.]?\d{4}/i.test(typed)) {
-    ui.startMsg.textContent = '별명에 연락처나 주소는 넣지 말아 주세요.';
+  const typed = parseName(ui.nameInput.value);
+  const who = typed ? typed.replace(/^\d+번 /, '') : '';
+  const problem = !typed || !/[가-힣a-z]/i.test(who) ? '번호와 이름을 함께 써 주세요. 예: 0번 주채훈'
+    : /[<>@\d]|https?:|www\./i.test(who) ? '이름에는 숫자, 기호, 주소를 넣지 말아 주세요.' : '';
+  if (problem) {
+    ui.startMsg.textContent = problem;
     ui.startMsg.classList.add('warn');
     ui.nameInput.focus();
     return;
   }
+  ui.startMsg.textContent = NAME_HINT;
   ui.startMsg.classList.remove('warn');
   ui.nameInput.value = typed;
-  ui.roomInput.value = roomKey(ui.roomInput.value);
   saveSettings();
   Sound.init();
   LV = LEVELS[selLevel];
-  G = Object.assign(fresh(), {level:selLevel, name:typed || '아기 부엉이', room:ui.roomInput.value, hearts:LV.hearts, plan:buildRun(selLevel)});
+  G = Object.assign(fresh(), {level:selLevel, name:typed, hearts:LV.hearts, plan:buildRun(selLevel)});
   clearFx();
   ui.bubble.hidden = true; ui.toast.hidden = true;
   ui.startLayer.hidden = true; ui.resultLayer.hidden = true; ui.pauseLayer.hidden = true;
@@ -1203,11 +1194,12 @@ function finish(cleared){
   const bonus = cleared ? G.hearts * PTS.heart : 0;
   G.score += bonus;
   const tries = G.good + G.bad;
-  const entry = {name:G.name, room:G.room, level:G.level, score:G.score, stars:G.stars, acc:tries ? Math.round(G.good * 100 / tries) : 0, at:Date.now()};
+  const entry = {name:G.name, level:G.level, score:G.score, stars:G.stars, acc:tries ? Math.round(G.good * 100 / tries) : 0, at:Date.now()};
   const before = bestOf(entry.name, entry.level);
   if (entry.score > 0) saveLocal(entry);
   showResult(entry, cleared, bonus, before);
   Sound.over(cleared);
+  setHeroes(cleared ? 'cheer' : 'oops', 1.6);
   if (entry.score > 0) {
     if (FIREBASE_CONFIG) submitOnline(entry);
     else ui.resRank.textContent = '이 기기에 기록했어요.';
@@ -1251,13 +1243,9 @@ function saveLocal(e){
   store.set('rec-' + e.level, list.slice(0, 60));
 }
 function bestOf(name, level){ return records(level).filter(r => r.name === name).reduce((m, r) => Math.max(m, r.score), 0); }
-function localTop(level, room){
+function localTop(level){
   const best = new Map();
-  for (const r of records(level)) {
-    if (room && r.room !== room) continue;
-    const key = r.name + '|' + r.room;
-    if (!best.has(key) || best.get(key).score < r.score) best.set(key, r);
-  }
+  for (const r of records(level)) if (!best.has(r.name) || best.get(r.name).score < r.score) best.set(r.name, r);
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 10);
 }
 let fbPromise = null;
@@ -1285,22 +1273,13 @@ const hex = text => Array.from(new TextEncoder().encode(text), b => b.toString(1
 const inTime = (job, ms) => Promise.race([job, new Promise((_, no) => setTimeout(() => no(new Error('시간 초과')), ms))]);
 async function uploadScore(e){
   const {fs, db, uid} = await firebase();
-  const id = uid + '_' + hex(e.name);
-  const data = {uid, name:e.name, room:e.room, level:e.level, score:e.score, stars:e.stars, acc:e.acc};
-  const boards = [e.level + '~all'];
-  if (e.room) boards.push(e.level + '~r-' + e.room);
-  let better = false;
-  for (const board of boards) {
-    const ref = fs.doc(db, 'boards', board, 'scores', id);
-    const wrote = await fs.runTransaction(db, async tx => {
-      const snap = await tx.get(ref);
-      if (snap.exists() && snap.data().score >= e.score) return false;
-      tx.set(ref, {...data, at:fs.serverTimestamp()});
-      return true;
-    });
-    better = better || wrote;
-  }
-  return better;
+  const ref = fs.doc(db, 'boards', e.level, 'scores', uid + '_' + hex(e.name));
+  return fs.runTransaction(db, async tx => {
+    const snap = await tx.get(ref);
+    if (snap.exists() && snap.data().score >= e.score) return false;
+    tx.set(ref, {uid, name:e.name, level:e.level, score:e.score, stars:e.stars, acc:e.acc, at:fs.serverTimestamp()});
+    return true;
+  });
 }
 async function submitOnline(e){
   ui.resRank.textContent = '온라인 순위표에 올리는 중…';
@@ -1312,11 +1291,18 @@ async function submitOnline(e){
     ui.resRank.textContent = '온라인 연결이 안 돼서 이 기기에만 저장했어요.';
   }
 }
-async function topOnline(level, room){
+async function topOnline(level){
   const {fs, db} = await firebase();
-  const board = room ? level + '~r-' + room : level + '~all';
-  const snap = await fs.getDocs(fs.query(fs.collection(db, 'boards', board, 'scores'), fs.orderBy('score', 'desc'), fs.limit(10)));
-  return snap.docs.map(d => d.data()).filter(r => typeof r.name === 'string' && Number.isFinite(r.score));
+  const snap = await fs.getDocs(fs.query(fs.collection(db, 'boards', level, 'scores'), fs.orderBy('score', 'desc'), fs.limit(30)));
+  // 같은 학생이 다른 기기에서 하면 기록이 둘일 수 있어요. 이름마다 가장 높은 것 하나만 보여 줘요.
+  const seen = new Set(), rows = [];
+  for (const d of snap.docs) {
+    const r = d.data();
+    if (typeof r.name !== 'string' || !Number.isFinite(r.score) || seen.has(r.name)) continue;
+    seen.add(r.name); rows.push(r);
+    if (rows.length === 10) break;
+  }
+  return rows;
 }
 let bLevel = 'normal', bScope = 'all', bReq = 0;
 function openBoard(){
@@ -1325,51 +1311,40 @@ function openBoard(){
   if (!ui.board.open) ui.board.showModal();
   drawBoard();
 }
-function fillBoard(rows, showRoom, loading = false){
+function fillBoard(rows, loading = false){
   ui.boardRows.replaceChildren(...rows.map((r, i) => {
     const tr = document.createElement('tr');
-    [i + 1, r.name, Number(r.score).toLocaleString('ko-KR'), '★' + (Number(r.stars) || 0)].forEach((v, j) => {
+    for (const v of [i + 1, r.name, Number(r.score).toLocaleString('ko-KR'), '★' + (Number(r.stars) || 0)]) {
       const td = document.createElement('td');
       td.textContent = v;
-      if (j === 1 && showRoom && r.room) {
-        const small = document.createElement('small');
-        small.textContent = '반 코드 ' + r.room;
-        td.append(small);
-      }
       tr.append(td);
-    });
+    }
     return tr;
   }));
   ui.boardEmpty.hidden = loading || rows.length > 0;
 }
 async function drawBoard(){
   const req = ++bReq;
+  if (!FIREBASE_CONFIG) bScope = 'local';
   press(ui.boardLevels, 'level', bLevel);
   press(ui.boardScopes, 'scope', bScope);
-  ui.boardScopes.querySelector('[data-scope=local]').hidden = !FIREBASE_CONFIG;
-  const room = roomKey(G.mode === 'title' ? ui.roomInput.value : G.room || ui.roomInput.value);
-  const scopeRoom = bScope === 'room' ? room : null;
-  if (bScope === 'room' && !room) {
-    fillBoard([], false);
-    ui.boardStatus.textContent = '시작 화면에서 반 코드를 넣으면 우리 반 순위를 볼 수 있어요.';
-    return;
-  }
-  if (!FIREBASE_CONFIG || bScope === 'local') {
-    fillBoard(localTop(bLevel, scopeRoom), !scopeRoom);
-    ui.boardStatus.textContent = (scopeRoom ? `반 코드 ${room} · ` : '') + '이 기기에 저장된 기록' + (FIREBASE_CONFIG ? '' : ' (온라인 순위표는 아직 꺼져 있어요)');
+  ui.boardScopes.hidden = !FIREBASE_CONFIG;
+  if (bScope === 'local') {
+    fillBoard(localTop(bLevel));
+    ui.boardStatus.textContent = '이 기기에 저장된 기록' + (FIREBASE_CONFIG ? '' : ' (온라인 순위표는 아직 꺼져 있어요)');
     return;
   }
   ui.boardStatus.textContent = '온라인 순위를 불러오는 중…';
-  fillBoard([], false, true);
+  fillBoard([], true);
   try {
-    const rows = await inTime(topOnline(bLevel, scopeRoom), 12000);
+    const rows = await inTime(topOnline(bLevel), 12000);
     if (req !== bReq) return;
-    fillBoard(rows, !scopeRoom);
-    ui.boardStatus.textContent = scopeRoom ? `반 코드 ${room} · 온라인 순위` : '전체 온라인 순위';
+    fillBoard(rows);
+    ui.boardStatus.textContent = '온라인 순위';
   } catch (err) {
     console.warn(err);
     if (req !== bReq) return;
-    fillBoard(localTop(bLevel, scopeRoom), !scopeRoom);
+    fillBoard(localTop(bLevel));
     ui.boardStatus.textContent = '온라인 연결이 안 돼서 이 기기 기록을 보여 줘요.';
   }
 }
@@ -1377,7 +1352,6 @@ async function drawBoard(){
 // ─── 버튼과 키 ───
 ui.startForm.addEventListener('submit', e => { e.preventDefault(); startGame(); });
 ui.levelSeg.addEventListener('click', e => { const b = e.target.closest('button[data-level]'); if (b) { setLevel(b.dataset.level); saveSettings(); } });
-ui.roomInput.addEventListener('change', () => { ui.roomInput.value = roomKey(ui.roomInput.value); saveSettings(); });
 ui.nameInput.addEventListener('change', saveSettings);
 ui.pauseBtn.addEventListener('click', pauseGame);
 ui.resumeBtn.addEventListener('click', resumeGame);
@@ -1443,7 +1417,6 @@ function frame(now){
 function boot(data){
   const saved = Object.assign({}, store.get('settings', {}), data && data.settings);
   ui.nameInput.value = typeof saved.name === 'string' ? saved.name : '';
-  ui.roomInput.value = roomKey(PARAMS.get('room') || saved.room || '');
   Sound.on = saved.sound !== false;
   soundLabel();
   setLevel(LEVELS[saved.level] ? saved.level : 'normal');
@@ -1454,8 +1427,8 @@ function boot(data){
   hudIdle();
   requestAnimationFrame(frame);
 }
-if (DEBUG) window.__ipche = {state:() => G, fx, KINDS, PALETTES, MISSIONS, startGame, finish, slice, openBoard, records};
-window.claude?.hot?.snapshot?.(() => ({settings:{name:ui.nameInput.value, room:ui.roomInput.value, level:selLevel, sound:Sound.on}}));
+if (DEBUG) window.__ipche = {state:() => G, fx, KINDS, PALETTES, MISSIONS, HEROES, startGame, finish, slice, openBoard, records};
+window.claude?.hot?.snapshot?.(() => ({settings:{name:ui.nameInput.value, level:selLevel, sound:Sound.on}}));
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data ?? {});
 }
