@@ -1,0 +1,13 @@
+{
+  "name": "ipche-sseuksak-tests",
+  "private": true,
+  "description": "입체 쓱싹 자동 시험 (Playwright + Firebase 에뮬레이터)",
+  "scripts": {
+    "test": "node play.js",
+    "test:online": "cd .. && firebase emulators:exec --only auth,firestore --project demo-ipche \"node tests/rules-test.mjs && node tests/online.js\""
+  },
+  "devDependencies": {
+    "firebase": "13.4.0",
+    "firebase-tools": "15.39.0"
+  }
+}
