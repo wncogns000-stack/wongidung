@@ -224,7 +224,14 @@ td small{display:block;font-size:13px;color:var(--muted)}
 //    방법은 doc/firebase-setup.md 에 있어요. null이면 이 기기에만 기록해요.
 //  ▸ 문제를 고치거나 더하려면 아래 MISSIONS 목록을 고치세요.
 // ═══════════════════════════════════════════════════════════════
-const FIREBASE_CONFIG = null;
+const firebaseConfig = {
+  apiKey: "AIzaSyCCz4qQ-0qRszh-HwpHoqMsm8WMGwGIFCo",
+  authDomain: "ipche-sseuksak.firebaseapp.com",
+  projectId: "ipche-sseuksak",
+  storageBucket: "ipche-sseuksak.firebasestorage.app",
+  messagingSenderId: "106821794928",
+  appId: "1:106821794928:web:4ba409a6bac1b69c57c8b5"
+};
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const SAVE = 'ipche-sseuksak:';
 
