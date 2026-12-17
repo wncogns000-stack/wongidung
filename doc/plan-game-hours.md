@@ -41,7 +41,7 @@
 | 칸 | 형식 | 뜻 |
 |---|---|---|
 | `days` | 정수 목록(1~7, 최대 7개) | 자동으로 여는 요일. 1=월 … 7=일 (**확인 필요**: 규칙의 `dayOfWeek()` 번호 체계와 맞출 것) |
-| `windows` | 목록(최대 4개) `{start, end}` | 하루 중 여는 시간. 자정부터의 분(0~1440), `start < end`. 자정을 넘는 구간은 지원하지 않음 |
+| `windows` | 목록(최대 5개, 2026-12-17 사용자 요청으로 4→5) `{start, end}` | 하루 중 여는 시간. 자정부터의 분(0~1440), `start < end`. 자정을 넘는 구간은 지원하지 않음 |
 | `override` | `{mode, until}` 또는 없음 | 선생님 조작. `mode`는 `'open'` 또는 `'closed'`, `until`은 timestamp. `until` 전까지 시간표보다 우선 |
 | `updatedAt` | timestamp | `request.time` 과 같아야 함 |
 | `updatedBy` | 문자열 | 고친 선생님 uid |
@@ -81,7 +81,7 @@ match /admins/{uid} {
     3. 아니면 시간표: KST 요일이 `days` 에 있고, KST 분이 어떤 창의 `start <= 분 < end + 10` 이면 참.
   - 시간 계산 (**확인 필요**: 함수 이름·반환값을 에뮬레이터로 확인):
     `let k = request.time + duration.value(9, 'h'); let m = k.hours() * 60 + k.minutes(); let d = k.dayOfWeek();`
-  - 규칙에는 반복문이 없으므로 `windows[0]` ~ `windows[3]` 을 크기 검사와 함께 하나씩 적는다.
+  - 규칙에는 반복문이 없으므로 `windows[0]` ~ `windows[4]` 을 크기 검사와 함께 하나씩 적는다.
   - 기록 한 번 올릴 때 `get()` 읽기 1건이 늘어남(무료 한도에 비해 작음).
 - `validConfig()`: 칸 이름 고정(`hasOnly`), `days` 크기 ≤ 7·값 1~7, `windows` 크기 ≤ 4·각 `start`,`end` 정수 0~1440·`start < end`, `override` 는 없거나 `mode in ['open','closed']`·`until is timestamp`, `updatedAt == request.time`, `updatedBy == request.auth.uid`.
 - 순위표 읽기(`allow read`)는 그대로 둔다(닫힌 시간에도 순위표 보기 허용).
@@ -126,7 +126,7 @@ match /admins/{uid} {
   - [지금 닫기]: 시간표로 열린 중이면 `override = {mode:'closed', until: 그 창이 끝나는 시각}`, 선생님이 연 중이면 `override` 를 지금으로 끝냄.
   - [오늘은 닫기]: `override = {mode:'closed', until: 오늘 24:00 KST}`
   - [시간표대로]: `override` 지우기
-  - 시간표: 요일 체크(월~일), 시간 칸 최대 4줄(시작·끝, `<input type="time">`), [저장]. 처음엔 비어 있음.
+  - 시간표: 요일 체크(월~일), 시간 칸 최대 5줄(시작·끝, `<input type="time">`), [저장]. 처음엔 비어 있음.
 - 학생이 `?teacher` 로 들어와도 등록이 안 돼 있으면 아무것도 바꿀 수 없다(규칙이 막음).
 - Google 로그인이 학교망에서 안 될 때의 예비: 선생님이 Firebase 콘솔 데이터 화면에서 `config/access` 칸을 직접 고칠 수 있다(문서에 방법 적기).
 - 선생님이 같은 브라우저에서 학생처럼 게임을 하면 Google uid로 기록됨(문제 없음).

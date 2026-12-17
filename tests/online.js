@@ -168,10 +168,11 @@ const rows = page => page.$$eval('#boardRows tr', trs => trs.map(tr => [...tr.ch
     await tp.page.evaluate(() => { document.getElementById('tMsg').textContent = ''; });
     await tp.page.check(`#tDays input[value="${today}"]`);
     const ins = tp.page.locator('#tWins input');
-    await ins.nth(0).fill(hhmm(m - 5)); await ins.nth(1).fill(hhmm(m + 30));
+    check('teacher: schedule has 5 time rows', await ins.count() === 10, String(await ins.count()));
+    await ins.nth(8).fill(hhmm(m - 5)); await ins.nth(9).fill(hhmm(m + 30));  // 다섯째 칸
     await tp.page.click('#tSave');
     ok = await saved() && await stuOpen(true);
-    check('teacher: saving schedule that covers now opens', ok && (await tNow()).includes('열림 (시간표'), await tNow());
+    check('teacher: saving 5th row that covers now opens', ok && (await tNow()).includes('열림 (시간표'), await tNow());
     await tp.page.evaluate(() => { document.getElementById('tMsg').textContent = ''; });
     await tp.page.click('#tClose');
     ok = await saved() && await stuOpen(false);

@@ -1603,7 +1603,7 @@ function fillSchedule(){
     l.append(box, n); return l;
   }));
   const t = m => m == null ? '' : `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  ui.tWins.replaceChildren(...[0, 1, 2, 3].map(i => {
+  ui.tWins.replaceChildren(...[0, 1, 2, 3, 4].map(i => {
     const w = c.windows[i], row = document.createElement('div');
     row.innerHTML = `<span>${i + 1}.</span><input type="time" aria-label="${i + 1}번째 시작 시각"> ~ <input type="time" aria-label="${i + 1}번째 끝 시각">`;
     const [a, b] = row.querySelectorAll('input');

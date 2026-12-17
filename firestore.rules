@@ -45,8 +45,8 @@ service cloud.firestore {
       return d.keys().hasOnly(['days', 'windows', 'override', 'updatedAt', 'updatedBy'])
         && d.keys().hasAll(['days', 'windows', 'updatedAt', 'updatedBy'])
         && d.days is list && d.days.size() <= 7 && d.days.hasOnly([1, 2, 3, 4, 5, 6, 7])
-        && d.windows is list && d.windows.size() <= 4
-        && validWindow(d.windows, 0) && validWindow(d.windows, 1) && validWindow(d.windows, 2) && validWindow(d.windows, 3)
+        && d.windows is list && d.windows.size() <= 5
+        && validWindow(d.windows, 0) && validWindow(d.windows, 1) && validWindow(d.windows, 2) && validWindow(d.windows, 3) && validWindow(d.windows, 4)
         && (!('override' in d) || validOverride(d.override))
         && d.updatedAt == request.time
         && d.updatedBy == request.auth.uid;
@@ -82,7 +82,7 @@ service cloud.firestore {
       let m = k.hours() * 60 + k.minutes();
       let w = c.windows;
       return c.days is list && w is list && k.dayOfWeek() in c.days
-        && (inWindow(w, 0, m) || inWindow(w, 1, m) || inWindow(w, 2, m) || inWindow(w, 3, m));
+        && (inWindow(w, 0, m) || inWindow(w, 1, m) || inWindow(w, 2, m) || inWindow(w, 3, m) || inWindow(w, 4, m));
     }
     function inWindow(w, i, m) {
       return w.size() > i && w[i].start <= m && m < w[i].end + 10;
