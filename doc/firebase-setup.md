@@ -165,6 +165,31 @@ GitHub에서 파일을 고쳐도 **웹사이트는 저절로 바뀌지 않습니
 | `npx.ps1` 파일을 로드할 수 없다는 오류 | PowerShell 창입니다. 5-3처럼 주소창에 `cmd` 로 연 창에서 합니다. |
 | `Not in a Firebase app directory (could not locate firebase.json)` | 다른 폴더에서 연 창입니다. `firebase.json` 이 보이는 폴더에서 5-3을 다시 합니다. |
 | `Failed to get Firebase project ipche-sseuksak.` | 다른 Google 계정으로 로그인했을 수 있습니다. `npx firebase-tools logout` 을 한 뒤 5-4를 다시 합니다. |
+| 로그인 중 `Authentication Error: Your credentials are no longer valid` 다음에 `Failed to make request to https://auth.firebase.tools/attest` | 브라우저 로그인은 됐지만, 컴퓨터의 Node.js가 Google 로그인 서버에 접속하지 못했습니다. 아래 "접속 확인"을 합니다. |
+| `Failed to make request to …` 가 나오는 다른 경우 | 아래 "접속 확인"을 합니다. |
+
+#### 접속 확인 (`Failed to make request to …` 가 나올 때)
+
+브라우저는 되는데 명령 창(Node.js)만 접속이 안 되는 경우가 있습니다. 학교 인터넷의 차단·검사 장비나 PC 보안 프로그램 때문일 때가 많습니다(2026-12-17에 실제로 겪음. 원인은 아직 모름).
+아래 한 줄을 붙여 넣으면 주소마다 `OK` 또는 `FAIL`이 나옵니다(15초 안에 끝남).
+
+```bash
+node -e "for(const u of ['https://registry.npmjs.org','https://accounts.google.com','https://auth.firebase.tools','https://www.googleapis.com','https://firebasehosting.googleapis.com'])fetch(u,{signal:AbortSignal.timeout(15000)}).then(r=>console.log('OK  ',u)).catch(e=>console.log('FAIL',u,String((e.cause||e).code||(e.cause||e).message)))"
+```
+
+- **모두 `OK`**: 잠깐 끊겼던 것일 수 있습니다. 5-4를 다시 합니다.
+- **`FAIL` 뒤에 `CERT` 가 들어간 글자**(예: `SELF_SIGNED_CERT_IN_CHAIN`, `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`): 인터넷 내용을 검사하는 장비나 프로그램이 있는 경우입니다.
+  Node.js가 Windows에 설치된 인증서를 쓰도록 **같은 창에서** 아래를 먼저 실행한 뒤 5-4, 5-5를 합니다. 창을 닫으면 다시 실행해야 합니다.
+
+  ```bash
+  set NODE_OPTIONS=--use-system-ca
+  ```
+
+  Mac에서는 `set` 대신 `export NODE_OPTIONS=--use-system-ca` 입니다. (`--use-system-ca` 는 Node.js v22.15 이상에서 됩니다. 2026-12-17 Node.js v26.15.0 문서로 확인)
+- **그 밖의 `FAIL`**(예: `ENOTFOUND`, `ECONNRESET`, `UND_ERR_CONNECT_TIMEOUT`): 이 인터넷에서 그 주소가 막혀 있습니다.
+  휴대폰 핫스팟(Wi-Fi가 없는 데스크톱은 USB 테더링)이나 집 인터넷으로 바꿔서 5-4와 5-5를 하고, 끝나면 원래 인터넷으로 돌아갑니다.
+  올리는 데이터는 1MB도 안 됩니다.
+
 
 ### 방법 B. GitHub Pages
 
