@@ -107,7 +107,8 @@
 #### 5-2. 게임 파일 내려받기
 
 1. <https://github.com/wncogns000-stack/wongidung/archive/refs/heads/main.zip> 을 열어 ZIP 파일을 받습니다.
-   (저장소 첫 화면의 초록색 [Code] 단추 > [Download ZIP] 과 같습니다.)
+   저장소 첫 화면에서 받을 때는 왼쪽 위 브랜치 이름이 **`main`** 인지 먼저 확인하고 초록색 [Code] 단추 > [Download ZIP] 을 누릅니다.
+   (다른 브랜치 `claude/upbeat-brahmagupta-id5c1b` 는 설정 이름 오류가 남아 있는 옛 판입니다.)
 2. 압축을 풉니다. 풀린 폴더 안에서 **`firebase.json` 파일과 `public` 폴더가 함께 보이는 폴더**를 찾습니다.
    Windows에서는 `wongidung-main` 폴더 안에 `wongidung-main` 폴더가 한 번 더 있을 수 있습니다.
 
