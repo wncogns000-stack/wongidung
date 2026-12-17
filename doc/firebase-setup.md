@@ -1,6 +1,7 @@
 # 온라인 순위표 켜기와 웹에 올리기 (Firebase)
 
-> 기준일 2026-12-14. Firebase 콘솔의 메뉴 이름과 무료 한도는 자주 바뀝니다.
+> 기준일 2026-12-14 (5단계 올리는 방법과 9단계 익명 가입 한도는 2026-12-17에 다시 확인).
+> Firebase 콘솔의 메뉴 이름과 무료 한도는 자주 바뀝니다.
 > 화면이 이 문서와 다르면 비슷한 이름의 메뉴를 찾아 주세요.
 > 무료 한도 숫자는 아래 "참고한 자료"의 공식 문서에서 2026-12-14에 확인한 값입니다.
 
@@ -18,6 +19,13 @@
   - 이름 칸에 실명 대신 성을 뺀 이름이나 별명을 쓰게 합니다. `번호 + 글자` 형식이면 되므로 `3번 민수`, `3번 별빛` 도 됩니다.
   - 게임이 이름 가운데를 가려서 올리게 바꿉니다(예: `주*훈`). **아직 없는 기능**이라 코드를 고쳐야 합니다.
 - 게임 주소는 반 안에서만 나누고, 학기가 끝나면 기록을 지워 주세요(8단계).
+
+> **이 반의 결정 (2026-12-17)**: 반 안에서 짧게 쓸 것이라 실명을 그대로 쓰기로 했습니다. 그래도 알아 둘 점:
+> - 이 GitHub 저장소는 **공개** 저장소이고, `public/index.html` 에 프로젝트 ID(`ipche-sseuksak`)가 들어 있습니다.
+>   그래서 저장소를 본 사람은 게임 주소(`https://ipche-sseuksak.web.app`)를 짐작할 수 있습니다.
+>   줄이고 싶으면 GitHub 저장소의 Settings 맨 아래 Danger Zone에서 저장소를 비공개(Private)로 바꿀 수 있습니다.
+>   Firebase Hosting에 올린 게임은 저장소 공개 여부와 상관없이 그대로 열립니다.
+> - 다 쓰고 나면 8단계처럼 기록을 지우거나, Firebase 콘솔의 프로젝트 설정에서 프로젝트를 통째로 삭제해 주세요.
 
 ## 1. Firebase 프로젝트 만들기
 
@@ -59,6 +67,9 @@
    ```
 
    2번에서 본 값으로 바꿉니다(값은 프로젝트마다 다릅니다).
+   **이름 `FIREBASE_CONFIG` 는 그대로 두고 `{ }` 안의 값만 바꿉니다.**
+   Firebase 화면의 코드는 `const firebaseConfig = {` 로 시작하는데, 이 줄을 통째로 붙여 넣어 이름이 `firebaseConfig` 가 되면
+   판이 끝날 때와 순위표를 열 때 오류가 나서 온라인 순위표가 동작하지 않습니다(2026-12-17에 실제로 있었고 고쳤습니다).
 
    ```js
    const FIREBASE_CONFIG = {
@@ -78,21 +89,81 @@
 
 ### 방법 A. Firebase Hosting (권장: 같은 프로젝트에서 끝납니다)
 
-선생님 컴퓨터에 [Node.js](https://nodejs.org) LTS 버전을 설치하고, 이 저장소를 내려받은 폴더에서 터미널을 엽니다.
+이 반의 프로젝트 ID는 `ipche-sseuksak` 입니다. 아래 명령은 이 ID로 적었습니다(다른 프로젝트에 올릴 때는 그 ID로 바꿉니다).
+선생님 컴퓨터에서 한 번 하면 되고, 학생 기기에는 아무것도 설치하지 않습니다.
+
+#### 5-1. Node.js 설치 확인 (컴퓨터마다 처음 한 번)
+
+1. <https://nodejs.org> 에서 받은 설치 파일을 실행해 끝까지 설치합니다. 설정은 바꾸지 않고 [Next]만 눌러도 됩니다.
+2. 설치한 **뒤에** 새로 연 터미널(5-3)에서 아래를 쳐서 `v22` 이상(예: `v26.15.0`)이 나오는지 봅니다.
+
+   ```bash
+   node -v
+   ```
+
+   배포 도구 `firebase-tools` 최신판(16.0.0, 2026-12-16 배포)은 Node.js 22 이상이 필요합니다.
+   2026-12-17 기준 nodejs.org의 LTS(권장) 최신판은 v26.15.0 입니다(nodejs.org 배포 목록으로 확인).
+
+#### 5-2. 게임 파일 내려받기
+
+1. <https://github.com/wncogns000-stack/wongidung/archive/refs/heads/main.zip> 을 열어 ZIP 파일을 받습니다.
+   (저장소 첫 화면의 초록색 [Code] 단추 > [Download ZIP] 과 같습니다.)
+2. 압축을 풉니다. 풀린 폴더 안에서 **`firebase.json` 파일과 `public` 폴더가 함께 보이는 폴더**를 찾습니다.
+   Windows에서는 `wongidung-main` 폴더 안에 `wongidung-main` 폴더가 한 번 더 있을 수 있습니다.
+
+#### 5-3. 그 폴더에서 터미널 열기
+
+- **Windows**: 파일 탐색기로 위 폴더를 연 채로, 위쪽 주소창을 한 번 눌러 `cmd` 라고 쓰고 Enter를 누릅니다.
+  검은 창(명령 프롬프트)이 그 폴더에서 열립니다.
+  PowerShell 말고 이 명령 프롬프트를 쓰세요. PowerShell에서는 `npx.ps1` 파일을 로드할 수 없다는 오류가 날 수 있습니다.
+- **Mac**: 터미널 앱을 열고 `cd` 다음에 띄어쓰기 한 칸을 쓴 뒤, Finder에서 위 폴더를 터미널 창으로 끌어다 놓고 Enter를 누릅니다.
+
+#### 5-4. Firebase에 로그인 (컴퓨터마다 처음 한 번)
 
 ```bash
 npx firebase-tools login
 ```
 
+차례로 아래 질문이 나옵니다(`firebase-tools` 16.0.0 코드로 확인).
+
+| 화면에 나오는 질문 | 답 |
+|---|---|
+| `Need to install the following packages: firebase-tools@… Ok to proceed? (y)` | `y` 를 쓰고 Enter |
+| `Enable Gemini in Firebase features?` | `n` 을 쓰고 Enter (이 게임에는 필요 없음) |
+| `Allow Firebase to collect CLI and Emulator Suite usage and error reporting information?` | `n` 을 쓰고 Enter (`y` 도 괜찮음) |
+
+그다음 브라우저가 열리면 **Firebase 프로젝트를 만든 Google 계정**을 고르고 허용합니다.
+터미널에 `Success! Logged in as (메일 주소)` 가 나오면 됩니다.
+
+#### 5-5. 올리기
+
 ```bash
-npx firebase-tools deploy --project 프로젝트ID
+npx firebase-tools deploy --project ipche-sseuksak
 ```
 
+- 처음 올릴 때 `No Hosting site detected.` 가 나오고 `Please provide an unique, URL-friendly id for your site...` 라고 물을 수 있습니다.
+  최근에 만든 프로젝트는 Hosting 사이트가 첫 배포 때 만들어지기 때문입니다.
+  괄호 안의 기본값(그 이름을 쓸 수 있으면 프로젝트 ID `ipche-sseuksak`)을 그대로 쓰도록 **Enter만** 누릅니다.
+- `Deploy complete!` 가 나오면 끝입니다. 그 아래 `Hosting URL:` 줄의 주소가 게임 주소입니다(보통 `https://ipche-sseuksak.web.app`).
+  사이트 이름이 이미 쓰이고 있었다면 주소가 다를 수 있으니 이 줄에 나온 주소를 쓰세요.
 - `deploy` 는 `public` 폴더(게임과 캐릭터 그림)와 `firestore.rules`(보안 규칙)를 함께 올립니다.
-- 끝나면 `https://프로젝트ID.web.app` 주소로 게임이 열립니다.
 - 무료 요금제의 Hosting 한도는 저장 10GB, 전송 하루 360MB로 안내되어 있습니다(2026-12-14 검색. 언어별 문서 사이에 표기가 조금씩 달라 정확하지 않을 수 있습니다).
   게임 파일은 `index.html` 약 79KB와 캐릭터 그림 2장 약 150KB를 합쳐 약 234KB입니다.
   압축과 브라우저 캐시를 빼고 계산하면 하루 약 1,500번 처음 열 때까지 이 한도 안입니다(제 계산).
+
+#### 5-6. 게임을 고친 뒤 다시 올리기
+
+GitHub에서 파일을 고쳐도 **웹사이트는 저절로 바뀌지 않습니다.**
+5-2(ZIP 새로 받기) → 5-3 → 5-5를 다시 하면 됩니다. 로그인(5-4)은 다시 하지 않아도 됩니다.
+
+#### 막혔을 때
+
+| 증상 | 해결 |
+|---|---|
+| `'npx'은(는) 내부 또는 외부 명령…` 또는 `command not found: npx` | Node.js 설치가 덜 끝났거나, 설치 전에 열어 둔 창입니다. 설치를 마치고 창을 새로 엽니다. |
+| `npx.ps1` 파일을 로드할 수 없다는 오류 | PowerShell 창입니다. 5-3처럼 주소창에 `cmd` 로 연 창에서 합니다. |
+| `Not in a Firebase app directory (could not locate firebase.json)` | 다른 폴더에서 연 창입니다. `firebase.json` 이 보이는 폴더에서 5-3을 다시 합니다. |
+| `Failed to get Firebase project ipche-sseuksak.` | 다른 Google 계정으로 로그인했을 수 있습니다. `npx firebase-tools logout` 을 한 뒤 5-4를 다시 합니다. |
 
 ### 방법 B. GitHub Pages
 
@@ -147,6 +218,12 @@ npx firebase-tools deploy --project 프로젝트ID
     순위표에서 난이도 단추를 누를 때마다 다시 읽습니다.
   - 예를 들어 30명이 하루 10판씩 하고 판마다 순위표를 한 번 보면 읽기 약 9,300건·쓰기 최대 300건입니다(제 계산).
   - 한도를 넘으면 그동안 온라인 순위표가 멈추고, 게임은 "이 기기에만 저장"으로 계속됩니다.
+- **익명 가입 한도**: Firebase 인증 한도 문서에는 새 계정 만들기가 "IP 주소 하나당 시간당 100개"로 나옵니다
+  (2026-12-17 검색 결과로 확인. 이 개발 환경에서 공식 페이지를 직접 열지는 못했습니다).
+  익명 가입이 이 한도에 들어가는지는 공식 문서에서 확인하지 못했고, 2020년 Firebase 포럼 글에는 익명 가입도 포함된다고 되어 있습니다.
+  게임은 기기(브라우저)마다 처음 한 번만 익명 계정을 만들므로, 학교 한 곳(같은 IP)에서 한 반 30대 정도가 함께 시작해도 이 한도 안입니다.
+  시크릿(사생활 보호) 창은 창을 닫을 때마다 새 계정을 만들므로 수업에서는 보통 창을 쓰게 해 주세요.
+  한도를 넘으면 그 시간 동안 새 기기는 "이 기기에만 저장"으로 넘어갑니다.
 - **Firebase SDK**: 게임은 Firebase JS SDK 13.4.0을 `www.gstatic.com` 에서 불러옵니다(npm 기준 2026-11-16 배포, 2026-12-09에 13.5.0이 나옴).
   바꾸려면 `public/index.html` 의 `FIREBASE_SDK` 주소의 숫자를 고칩니다. 이 개발 환경에서는 gstatic에 접속할 수 없어서 그 주소에 직접 접속해 보지는 못했습니다.
   같은 버전의 npm 패키지 파일이 이 주소를 가리키고 있어서 맞을 가능성이 높다고 판단했습니다.
@@ -163,7 +240,19 @@ npx firebase-tools emulators:start --only auth,firestore --project demo-ipche
 `public` 폴더를 `localhost` 웹 서버로 연 다음 주소 뒤에 `?emulator=127.0.0.1` 을 붙이면 게임이 에뮬레이터에 연결됩니다.
 이 연결은 `localhost`·`127.0.0.1` 에서만 동작합니다.
 
-## 참고한 자료 (2026-12-14 확인)
+## 참고한 자료
+
+2026-12-17에 확인한 것:
+
+- 실제 프로젝트 `ipche-sseuksak` 점검(이 개발 환경에서 직접 요청): 익명 로그인 켜짐, Firestore `(default)` 있음,
+  로그인하면 순위표 읽기 됨, 로그인 없이 읽기는 거부됨(보안 규칙이 게시된 상태와 맞음). 점검용 익명 계정은 바로 지움. 기록은 쓰지 않음.
+- `firebase-tools` 16.0.0(npm 최신, 2026-12-16)과 15.39.0의 코드 비교: 로그인·배포·Hosting 사이트 만들기 부분이 같음. 16.0.0은 Node.js 22 이상 필요.
+- Node.js 배포 목록: <https://nodejs.org/dist/index.json> (LTS 최신 v26.15.0, 2026-12-07)
+- Hosting 기본 사이트(검색 결과로만 확인, 페이지 직접 열지 못함): <https://firebase.google.com/docs/hosting/default-site>
+- 인증 한도(검색 결과로만 확인, 페이지 직접 열지 못함): <https://firebase.google.com/docs/auth/limits>,
+  Firebase 포럼 글(2020): <https://groups.google.com/g/firebase-talk/c/dEWu-EoqIqI/m/IZhfeVl_BAAJ>
+
+2026-12-14에 확인한 것:
 
 - Firebase 요금제: <https://firebase.google.com/docs/projects/billing/firebase-pricing-plans>
 - Firestore 사용량과 한도: <https://firebase.google.com/docs/firestore/quotas>

@@ -7,6 +7,7 @@ const SDK = path.dirname(require.resolve('firebase/package.json')) + path.sep;
 const SHOTS = path.join(__dirname, 'shots') + path.sep;
 const PUB = path.join(__dirname, '..', 'public');
 const CONFIG = "const FIREBASE_CONFIG = {apiKey:'demo-key', authDomain:'demo-ipche.firebaseapp.com', projectId:'demo-ipche', appId:'1:1:web:1'};";
+const CONFIG_RE = /const FIREBASE_CONFIG = (?:null|\{[^{}]*\});/;  // 설정값이 들어 있어도 null이어도 찾아요
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.js': 'text/javascript' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
@@ -67,9 +68,9 @@ async function waitStatus(page, want, ms = 15000, exact = false) {
 const rows = page => page.$$eval('#boardRows tr', trs => trs.map(tr => [...tr.children].map(td => td.textContent.trim())));
 
 (async () => {
-  if (!fs.readFileSync(path.join(PUB, 'index.html'), 'utf8').includes('const FIREBASE_CONFIG = null;')) throw new Error('config line not found');
+  if (!CONFIG_RE.test(fs.readFileSync(path.join(PUB, 'index.html'), 'utf8'))) throw new Error('config line not found');
   fs.mkdirSync(SHOTS, { recursive: true });
-  const server = serve(8766, html => html.replace('const FIREBASE_CONFIG = null;', CONFIG));
+  const server = serve(8766, html => html.replace(CONFIG_RE, CONFIG));
   const browser = await chromium.launch();
 
   // 1) 정상 연결

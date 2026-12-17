@@ -4,6 +4,7 @@ const fs = require('fs'), http = require('http'), path = require('path');
 const SHOTS = path.join(__dirname, 'shots') + path.sep;
 const BASE = 'http://127.0.0.1:8765/';
 const PUB = path.join(__dirname, '..', 'public');
+const CONFIG_RE = /const FIREBASE_CONFIG = (?:null|\{[^{}]*\});/;  // 설정값이 들어 있어도 null이어도 찾아요
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.js': 'text/javascript' };
 // public 폴더를 그대로 내주는 작은 웹 서버 (게임 + 캐릭터 그림)
 function serve(port, rewrite = html => html) {
@@ -40,7 +41,11 @@ async function findObj(page, wantYes) {
 
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
-  const server = serve(8765);
+  // 원본 index.html 에 FIREBASE_CONFIG 이름이 그대로 있는지 (firebaseConfig 로 바뀌면 순위표가 고장 나요)
+  const original = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8');
+  check('index.html defines FIREBASE_CONFIG', CONFIG_RE.test(original) && !/^\s*const firebaseConfig\b/m.test(original));
+  // 이 시험은 '이 기기 저장'을 보므로 온라인 순위표를 끈 사본을 띄워요
+  const server = serve(8765, html => html.replace(CONFIG_RE, 'const FIREBASE_CONFIG = null;'));
   const browser = await chromium.launch();
   const errors = [];
 
