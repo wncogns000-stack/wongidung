@@ -102,6 +102,22 @@ th,td{padding:8px 6px;border-bottom:1px solid #e3e7f3;text-align:center;font-siz
 th{font-size:13px;color:var(--muted);font-weight:700}
 td:nth-child(2){text-align:left;overflow-wrap:anywhere}
 td small{display:block;font-size:13px;color:var(--muted)}
+.hours{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fff4e0;color:#7a4a00!important;font-weight:700;font-size:15px;word-break:keep-all}
+.hours.ok{padding:0;background:none;color:var(--muted)!important;font-weight:400;font-size:13px}
+#teacher{width:min(560px,calc(100% - 24px));color-scheme:light}
+.tdays input{width:20px;height:20px;accent-color:var(--ink)}
+.twins span{min-width:1.4em}
+#teacher section{margin-top:12px;padding-top:12px;border-top:1px solid #e3e7f3}
+#teacher h3{margin:0 0 6px;font:400 19px/1.2 var(--display)}
+#teacher p{margin:6px 0;font-size:14px}
+.tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tdays{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0}
+.tdays label{display:flex;align-items:center;gap:4px;min-height:32px;font-weight:700}
+.twins{display:grid;gap:6px;margin:6px 0}
+.twins div{display:flex;align-items:center;gap:6px;font-size:14px}
+.twins input{min-height:40px;padding:4px 8px;border:2px solid #d6daec;border-radius:10px;background:#fff;color:var(--ink)}
+.uid{display:block;margin:6px 0;padding:8px 10px;border-radius:10px;background:#f1f4fd;font:700 15px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}
+.tnow{font-size:16px!important;font-weight:700}
 @media(max-width:780px){.result{grid-template-columns:minmax(0,1fr)}.review{max-height:none}.rv{margin-top:14px}}
 @media(max-width:600px){
   .sub{display:none}
@@ -125,6 +141,7 @@ td small{display:block;font-size:13px;color:var(--muted)}
     <div class="brand"><h1>입체 쓱싹</h1><span class="sub">6학년 수학 · 원기둥 · 원뿔 · 구</span></div>
     <nav>
       <button id="soundBtn" type="button" aria-pressed="true">소리 켬</button>
+      <button id="teacherBtn" type="button" hidden>게임 시간</button>
       <button id="boardBtn" type="button">순위표</button>
       <button id="pauseBtn" type="button" disabled>멈춤</button>
     </nav>
@@ -171,6 +188,7 @@ td small{display:block;font-size:13px;color:var(--muted)}
             <label for="nameInput">번호 이름<input id="nameInput" maxlength="12" placeholder="예: 0번 주채훈"></label>
           </div>
           <p id="startMsg" class="hint">번호와 이름이 순위표에 그대로 나와요.</p>
+          <p id="hoursMsg" class="hours" role="status" hidden></p>
           <button class="go" type="submit" id="goBtn">시작하기</button>
         </form>
       </div>
@@ -215,6 +233,45 @@ td small{display:block;font-size:13px;color:var(--muted)}
   <p id="boardStatus" class="hint"></p>
   <table><thead><tr><th scope="col">순위</th><th scope="col">이름</th><th scope="col">점수</th><th scope="col">별</th></tr></thead><tbody id="boardRows"></tbody></table>
   <p id="boardEmpty" class="hint center" hidden>아직 기록이 없어요.</p>
+</dialog>
+<dialog id="teacher" aria-labelledby="teacherTitle">
+  <div class="dhead"><h2 id="teacherTitle">게임 시간 (선생님)</h2><button type="button" id="teacherClose">닫기</button></div>
+  <p id="tMsg" class="hint" role="status"></p>
+  <div id="tLogin" hidden>
+    <p>선생님 Google 계정으로 로그인하면 게임 시간을 바꿀 수 있어요.</p>
+    <button type="button" id="tLoginBtn">Google로 로그인</button>
+  </div>
+  <div id="tSignup" hidden>
+    <p>이 계정은 아직 선생님으로 등록되지 않았어요. 아래 값을 복사해서 Firebase 콘솔에 등록해 주세요.</p>
+    <code class="uid" id="tUid"></code>
+    <button type="button" id="tCopy">복사</button>
+    <p>Firebase 콘솔 &gt; Firestore Database &gt; 데이터 &gt; <b>컬렉션 시작</b>: 컬렉션 ID <b>admins</b>, 문서 ID에 위 값을 붙여 넣고,
+      필드는 아무거나(예: name = 담임) 넣고 저장하세요. 그다음 이 창을 닫았다가 다시 열면 돼요.</p>
+  </div>
+  <div id="tPanel" hidden>
+    <p class="tnow" id="tNow"></p>
+    <p class="hint" id="tClock"></p>
+    <section>
+      <h3>지금 바로</h3>
+      <div class="tgrid">
+        <button type="button" data-open="20">20분 열기</button>
+        <button type="button" data-open="40">40분 열기</button>
+        <button type="button" data-open="80">80분 열기</button>
+        <button type="button" id="tClose">지금 닫기</button>
+        <button type="button" id="tToday">오늘은 닫기</button>
+        <button type="button" id="tAuto">시간표대로</button>
+      </div>
+      <p class="hint">하던 판은 끝까지 할 수 있고, 닫힌 뒤 10분 안에 끝난 기록은 순위표에 올라가요.</p>
+    </section>
+    <section>
+      <h3>시간표 (매주 자동으로 열려요)</h3>
+      <div class="tdays" id="tDays"></div>
+      <div class="twins" id="tWins"></div>
+      <button type="button" id="tSave">시간표 저장</button>
+      <p class="hint">한국 시간 기준이에요. 시간을 비워 두면 그 줄은 쓰지 않아요. 요일이나 시간이 하나도 없으면 시간표로는 열리지 않아요.</p>
+    </section>
+    <section><button type="button" id="tOut">로그아웃</button></section>
+  </div>
 </dialog>
 <script>
 {
@@ -387,7 +444,7 @@ const store = {
 };
 
 const ui = {};
-for (const id of ['cv','arena','stageNo','missionText','score','combo','hearts','time','timeFill','bubble','toast','brief','bcard','briefChip','briefArt','briefText','briefFill','startLayer','startForm','levelSeg','levelNote','nameInput','startMsg','pauseLayer','resumeBtn','quitBtn','pauseBoardBtn','resultLayer','resKicker','resScore','resStars','resStats','resBest','resRank','reviewList','againBtn','homeBtn','resBoardBtn','soundBtn','boardBtn','pauseBtn','board','boardClose','boardLevels','boardScopes','boardStatus','boardRows','boardEmpty']) ui[id] = $(id);
+for (const id of ['cv','arena','stageNo','missionText','score','combo','hearts','time','timeFill','bubble','toast','brief','bcard','briefChip','briefArt','briefText','briefFill','startLayer','startForm','levelSeg','levelNote','nameInput','startMsg','pauseLayer','resumeBtn','quitBtn','pauseBoardBtn','resultLayer','resKicker','resScore','resStars','resStats','resBest','resRank','reviewList','againBtn','homeBtn','resBoardBtn','soundBtn','boardBtn','pauseBtn','board','boardClose','boardLevels','boardScopes','boardStatus','boardRows','boardEmpty','goBtn','hoursMsg','teacherBtn','teacher','teacherClose','tMsg','tLogin','tLoginBtn','tSignup','tUid','tCopy','tPanel','tNow','tClock','tClose','tToday','tAuto','tDays','tWins','tSave','tOut']) ui[id] = $(id);
 const cv = ui.cv, ctx = cv.getContext('2d');
 
 // ─── 도형 그리기 (u = 도형 크기의 절반쯤 되는 길이) ───
@@ -1150,6 +1207,7 @@ const NAME_HINT = '번호와 이름이 순위표에 그대로 나와요.';
 function saveSettings(){ store.set('settings', {name:ui.nameInput.value, level:selLevel, sound:Sound.on}); }
 function clearFx(){ fx.halves = []; fx.parts = []; fx.pops = []; fx.marks = []; fx.flash = 0; fx.shake = 0; }
 function startGame(){
+  if (!canStart()) { if (ui.startLayer.hidden) goTitle(); refreshHours(true); return; }
   const typed = parseName(ui.nameInput.value);
   const who = typed ? typed.replace(/^\d+번 /, '') : '';
   const problem = !typed || !/[가-힣a-z]/i.test(who) ? '번호와 이름을 함께 써 주세요. 예: 0번 주채훈'
@@ -1271,7 +1329,7 @@ function firebase(){
       }
       await auth.authStateReady();
       const user = auth.currentUser || (await authM.signInAnonymously(auth)).user;
-      return {fs:fsM, db, uid:user.uid};
+      return {fs:fsM, db, auth, authM, uid:user.uid};
     })();
     fbPromise.catch(() => { fbPromise = null; });
   }
@@ -1281,7 +1339,8 @@ const hex = text => Array.from(new TextEncoder().encode(text), b => b.toString(1
 // 학교 인터넷에서 연결이 막히면 오래 기다리지 않고 이 기기 기록으로 넘어가요.
 const inTime = (job, ms) => Promise.race([job, new Promise((_, no) => setTimeout(() => no(new Error('시간 초과')), ms))]);
 async function uploadScore(e){
-  const {fs, db, uid} = await firebase();
+  const {fs, db, auth} = await firebase();
+  const uid = auth.currentUser.uid;  // 선생님이 Google로 로그인하면 바뀌어요
   const ref = fs.doc(db, 'boards', e.level, 'scores', uid + '_' + hex(e.name));
   return fs.runTransaction(db, async tx => {
     const snap = await tx.get(ref);
@@ -1297,7 +1356,9 @@ async function submitOnline(e){
     ui.resRank.textContent = better ? '온라인 순위표에 올렸어요.' : '온라인 순위표에는 예전 최고 기록이 그대로 있어요.';
   } catch (err) {
     console.warn(err);
-    ui.resRank.textContent = '온라인 연결이 안 돼서 이 기기에만 저장했어요.';
+    ui.resRank.textContent = err && err.code === 'permission-denied'
+      ? '게임 시간이 지나서 순위표에는 올리지 못했어요. 이 기기에는 저장했어요.'
+      : '온라인 연결이 안 돼서 이 기기에만 저장했어요.';
   }
 }
 async function topOnline(level){
@@ -1358,6 +1419,249 @@ async function drawBoard(){
   }
 }
 
+// ─── 게임 시간 (자동 열림·닫힘 + 선생님 화면) ───
+// 설정은 Firestore config/access 에 있어요. 없으면 닫힘. 시각은 모두 서버 시각 · 한국 시간으로 계산해요.
+// 순위표 보안 규칙(firestore.rules)의 isOpenNow()와 같은 논리예요. 하나를 고치면 다른 쪽도 고쳐 주세요.
+// FIREBASE_CONFIG가 null이면(기기 저장만 쓰는 판) 시간 제한을 하지 않아요.
+const KST = 9 * 3600e3, MIN = 60e3, DAY = 24 * 3600e3;
+const DAY_NAMES = ['월', '화', '수', '목', '금', '토', '일'];
+const HR = {state:FIREBASE_CONFIG ? 'loading' : 'off', cfg:null, raw:null, skew:0, unsub:null, timer:0, shown:''};
+const serverNow = () => Date.now() + HR.skew;
+// 서버 시각: 같은 주소에 HEAD 요청을 보내 응답의 Date 머리글과 기기 시계의 차이를 재요. 실패하면 기기 시계를 써요.
+async function syncClock(){
+  if (!/^https?:$/.test(location.protocol)) return;
+  try {
+    const t0 = Date.now();
+    const r = await inTime(fetch(location.pathname, {method:'HEAD', cache:'no-store'}), 5000);
+    const d = Date.parse(r.headers.get('Date'));
+    if (d) HR.skew = d + 500 - (t0 + Date.now()) / 2;  // Date는 초 단위라 0.5초를 더해요
+  } catch {}
+}
+function kst(t){
+  const k = new Date(t + KST);
+  const min = k.getUTCHours() * 60 + k.getUTCMinutes();
+  return {day:k.getUTCDay() || 7, min, dayStart:t - (t + KST) % DAY};
+}
+// 시간표로 열려 있으면 닫히는 시각, 아니면 0 (이어 붙은 시간 칸은 하나로 봐요)
+function scheduleEnd(t, cfg){
+  let end = 0, at = t;
+  for (let guard = 0; guard < 8; guard++) {
+    const {day, min, dayStart} = kst(at);
+    const w = cfg.days.includes(day) && cfg.windows.filter(w => w.start <= min && min < w.end).sort((a, b) => b.end - a.end)[0];
+    if (!w) break;
+    end = dayStart + w.end * MIN;
+    at = end;
+  }
+  return end;
+}
+// t 이후 시간표로 처음 열리는 시각, 없으면 null
+function nextScheduled(t, cfg){
+  if (scheduleEnd(t, cfg)) return t;
+  const base = kst(t).dayStart;
+  for (let d = 0; d <= 7; d++) {
+    const dayStart = base + d * DAY, day = kst(dayStart).day;
+    if (!cfg.days.includes(day)) continue;
+    const starts = cfg.windows.map(w => dayStart + w.start * MIN).filter(x => x > t).sort((a, b) => a - b);
+    if (starts.length) return starts[0];
+  }
+  return null;
+}
+// {open, by:'teacher'|'schedule'|'none', until, next}
+function accessState(t, cfg){
+  if (!cfg) return {open:false, by:'none', next:null};
+  const o = cfg.override;
+  if (o && o.mode === 'closed' && t < o.until) return {open:false, by:'teacher', next:nextScheduled(o.until, cfg)};
+  if (o && o.mode === 'open' && t < o.until) return {open:true, by:'teacher', until:o.until};
+  const end = scheduleEnd(t, cfg);
+  return end ? {open:true, by:'schedule', until:end} : {open:false, by:'schedule', next:nextScheduled(t, cfg)};
+}
+const hm = t => { const m = kst(t).min; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+function when(t, now = serverNow()){
+  const d = Math.round((kst(t).dayStart - kst(now).dayStart) / DAY);
+  const day = d === 0 ? '오늘' : d === 1 ? '내일' : (d >= 7 ? '다음 주 ' : '') + DAY_NAMES[kst(t).day - 1] + '요일';
+  return `${day} ${hm(t)}`;
+}
+// Firestore 문서 → 계산하기 쉬운 모양. 이상한 값은 버려요(문서가 있어도 열리지 않게).
+function readConfig(data){
+  const ms = v => v && typeof v.toMillis === 'function' ? v.toMillis() : NaN;
+  const days = Array.isArray(data.days) ? data.days.filter(d => Number.isInteger(d) && d >= 1 && d <= 7) : [];
+  const windows = Array.isArray(data.windows) ? data.windows.filter(w => w && Number.isInteger(w.start) && Number.isInteger(w.end) && w.start < w.end) : [];
+  const o = data.override;
+  const override = o && ['open', 'closed'].includes(o.mode) && Number.isFinite(ms(o.until)) ? {mode:o.mode, since:ms(o.since), until:ms(o.until)} : null;
+  return {days, windows, override};
+}
+function canStart(){ return HR.state === 'off' || (HR.state === 'ok' && accessState(serverNow(), HR.cfg).open); }
+function hoursText(){
+  if (HR.state === 'off') return null;
+  if (HR.state === 'loading') return {text:'게임 시간을 확인하는 중…', ok:false};
+  if (HR.state === 'error') return {text:'연결이 안 돼서 게임 시간을 확인할 수 없어요. 잠시 뒤에 다시 확인해요.', ok:false};
+  const now = serverNow(), a = accessState(now, HR.cfg);
+  if (a.open) return {text:`${when(a.until, now)}까지 할 수 있어요.`, ok:true};
+  return {text:'지금은 게임 시간이 아니에요. ' + (a.next ? `다음 열림: ${when(a.next, now)}` : '선생님이 열어 주시면 할 수 있어요.'), ok:false};
+}
+function refreshHours(force = false){
+  const h = hoursText();
+  const key = h ? h.text + h.ok : '';
+  if (key !== HR.shown || force) {
+    HR.shown = key;
+    ui.hoursMsg.hidden = !h;
+    if (h) { ui.hoursMsg.textContent = h.text; ui.hoursMsg.classList.toggle('ok', h.ok); }
+  }
+  const can = canStart();
+  ui.goBtn.disabled = !can; ui.againBtn.disabled = !can;
+  if (ui.teacher.open && TC.admin) drawTeacher();
+}
+async function watchHours(){
+  if (HR.unsub) return;
+  HR.state = 'loading'; refreshHours();
+  const late = setTimeout(() => { if (HR.state === 'loading') { HR.state = 'error'; refreshHours(); } }, 12000);
+  try {
+    const {fs, db} = await inTime(firebase(), 12000);
+    HR.unsub = fs.onSnapshot(fs.doc(db, 'config', 'access'), snap => {
+      HR.raw = snap.exists() ? snap.data() : null;
+      HR.cfg = HR.raw ? readConfig(HR.raw) : null;
+      HR.state = 'ok'; clearTimeout(late); refreshHours();
+    }, err => {
+      console.warn(err);
+      HR.unsub = null; HR.state = 'error'; refreshHours();
+    });
+  } catch (err) {
+    console.warn(err);
+    HR.state = 'error'; refreshHours();
+  }
+}
+function startHours(){
+  if (PARAMS.has('teacher')) { ui.teacherBtn.hidden = false; setTimeout(openTeacher, 0); }
+  if (!FIREBASE_CONFIG) { refreshHours(true); return; }
+  syncClock();
+  watchHours();
+  setInterval(() => { if (HR.state === 'error' && !document.hidden) watchHours(); }, 30000);
+  setInterval(syncClock, 5 * 60000);
+  setInterval(() => refreshHours(), 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncClock(); if (HR.state === 'error') watchHours(); } });
+}
+
+// 선생님 화면 (?teacher). 실제로 바꿀 수 있는지는 보안 규칙이 정해요(admins 에 등록된 uid만).
+const TC = {admin:false, busy:false};
+function tMsg(text, warn = false){ ui.tMsg.textContent = text; ui.tMsg.classList.toggle('warn', warn); }
+function tShow(which){ for (const k of ['tLogin', 'tSignup', 'tPanel']) ui[k].hidden = k !== which; }
+async function openTeacher(){
+  pauseGame();
+  if (!ui.teacher.open) ui.teacher.showModal();
+  TC.admin = false; tShow(null);
+  if (!FIREBASE_CONFIG) { tMsg('온라인 설정(FIREBASE_CONFIG)이 없어서 게임 시간을 쓸 수 없어요. 지금은 언제나 할 수 있어요.'); return; }
+  tMsg('확인하는 중…');
+  try {
+    const {fs, db, auth} = await inTime(firebase(), 12000);
+    const user = auth.currentUser;
+    if (!user || user.isAnonymous) { tMsg(''); tShow('tLogin'); return; }
+    const reg = await inTime(fs.getDoc(fs.doc(db, 'admins', user.uid)), 12000);
+    if (!reg.exists()) { tMsg(`로그인: ${user.email || '(이메일 없음)'}`); ui.tUid.textContent = user.uid; tShow('tSignup'); return; }
+    TC.admin = true;
+    tMsg(`로그인: ${user.email || user.uid}`);
+    fillSchedule();
+    tShow('tPanel');
+    drawTeacher();
+  } catch (err) {
+    console.warn(err);
+    tMsg('연결이 안 돼요. 인터넷 연결을 확인하고 다시 열어 주세요.', true);
+  }
+}
+// fakeToken: 자동 시험(에뮬레이터)에서만 써요. 팝업 대신 가짜 Google 계정으로 로그인해요.
+async function teacherLogin(fakeToken){
+  tMsg('Google 로그인 창을 여는 중…');
+  try {
+    const {auth, authM} = await firebase();
+    if (DEBUG && fakeToken) await authM.signInWithCredential(auth, authM.GoogleAuthProvider.credential(fakeToken));
+    else await authM.signInWithPopup(auth, new authM.GoogleAuthProvider());
+    if (HR.unsub) { HR.unsub(); HR.unsub = null; }
+    watchHours();
+    openTeacher();
+  } catch (err) {
+    console.warn(err);
+    tMsg(err && err.code === 'auth/popup-blocked' ? '팝업이 막혔어요. 브라우저 주소창의 팝업 허용을 눌러 주세요.'
+      : err && err.code === 'auth/operation-not-allowed' ? 'Firebase 콘솔에서 Google 로그인이 아직 꺼져 있어요(Authentication > 로그인 방법).'
+      : err && err.code === 'auth/popup-closed-by-user' ? '로그인 창이 닫혔어요.'
+      : '로그인하지 못했어요: ' + (err && err.code || err), true);
+  }
+}
+function drawTeacher(){
+  const now = serverNow();
+  ui.tClock.textContent = `서버 시각(한국): ${DAY_NAMES[kst(now).day - 1]}요일 ${hm(now)}`;
+  if (HR.state !== 'ok') { ui.tNow.textContent = HR.state === 'loading' ? '설정을 불러오는 중…' : '설정을 불러오지 못했어요.'; return; }
+  const a = accessState(now, HR.cfg);
+  ui.tNow.textContent = a.open ? `지금 열림 (${a.by === 'teacher' ? '선생님' : '시간표'}, ${when(a.until, now)}까지)`
+    : `지금 닫힘` + (a.by === 'teacher' ? ' (선생님)' : !HR.cfg ? ' (설정 없음)' : '') + (a.next ? ` · 다음 열림 ${when(a.next, now)}` : '');
+  ui.tClose.disabled = !a.open;
+  ui.tAuto.disabled = !(HR.cfg && HR.cfg.override && now < HR.cfg.override.until);
+}
+function fillSchedule(){
+  const c = HR.cfg || {days:[], windows:[]};
+  ui.tDays.replaceChildren(...DAY_NAMES.map((n, i) => {
+    const l = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox'; box.value = i + 1; box.checked = c.days.includes(i + 1);
+    l.append(box, n); return l;
+  }));
+  const t = m => m == null ? '' : `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  ui.tWins.replaceChildren(...[0, 1, 2, 3].map(i => {
+    const w = c.windows[i], row = document.createElement('div');
+    row.innerHTML = `<span>${i + 1}.</span><input type="time" aria-label="${i + 1}번째 시작 시각"> ~ <input type="time" aria-label="${i + 1}번째 끝 시각">`;
+    const [a, b] = row.querySelectorAll('input');
+    a.value = t(w && w.start); b.value = t(w && w.end);
+    return row;
+  }));
+}
+// 설정 문서 전체를 다시 써요. override: undefined면 지금 것을 그대로, null이면 지우기
+async function writeAccess({override, days, windows}){
+  if (TC.busy) return;
+  TC.busy = true; tMsg('저장하는 중…');
+  try {
+    const {fs, db, auth} = await firebase();
+    const c = HR.cfg || {days:[], windows:[], override:null};
+    const data = {days:days || c.days, windows:windows || c.windows, updatedAt:fs.serverTimestamp(), updatedBy:auth.currentUser.uid};
+    const o = override === undefined ? (c.override && Number.isFinite(c.override.since) ? c.override : null) : override;
+    if (o) data.override = {mode:o.mode, since:fs.Timestamp.fromMillis(o.since), until:fs.Timestamp.fromMillis(o.until)};
+    await inTime(fs.setDoc(fs.doc(db, 'config', 'access'), data), 15000);
+    tMsg('저장했어요. 학생 화면에 바로 반영돼요.');
+  } catch (err) {
+    console.warn(err);
+    tMsg(err && err.code === 'permission-denied' ? '저장하지 못했어요. 선생님 등록(admins)을 확인해 주세요.' : '저장하지 못했어요. 연결을 확인해 주세요.', true);
+  } finally { TC.busy = false; }
+}
+function teacherOpen(minutes){ const now = serverNow(); writeAccess({override:{mode:'open', since:now, until:now + minutes * MIN}}); }
+function teacherCloseNow(){
+  const now = serverNow(), c = HR.cfg;
+  if (!c) return;
+  const end = scheduleEnd(now, c);
+  // 시간표로 열린 중이면 그 시간이 끝날 때까지 닫고, 선생님이 연 중이면 지금 끝내요(하던 판은 10분 여유)
+  if (end) writeAccess({override:{mode:'closed', since:now, until:end}});
+  else if (c.override && c.override.mode === 'open') writeAccess({override:{mode:'open', since:c.override.since || now, until:now}});
+}
+function teacherToday(){ const now = serverNow(); writeAccess({override:{mode:'closed', since:now, until:kst(now).dayStart + DAY}}); }
+function saveSchedule(){
+  const days = [...ui.tDays.querySelectorAll('input:checked')].map(b => Number(b.value));
+  const m = v => { const x = /^(\d{2}):(\d{2})$/.exec(v); return x ? Number(x[1]) * 60 + Number(x[2]) : null; };
+  const windows = [];
+  for (const [i, row] of [...ui.tWins.children].entries()) {
+    const [a, b] = [...row.querySelectorAll('input')].map(x => m(x.value));
+    if (a == null && b == null) continue;
+    const end = b === 0 ? 1440 : b;
+    if (a == null || end == null || a >= end) { tMsg(`${i + 1}번째 시간을 확인해 주세요. 시작이 끝보다 빨라야 해요.`, true); return; }
+    windows.push({start:a, end});
+  }
+  writeAccess({days, windows});
+}
+ui.teacherBtn.addEventListener('click', openTeacher);
+ui.teacherClose.addEventListener('click', () => ui.teacher.close());
+ui.tLoginBtn.addEventListener('click', () => teacherLogin());
+ui.tCopy.addEventListener('click', () => navigator.clipboard?.writeText(ui.tUid.textContent).then(() => tMsg('복사했어요.'), () => tMsg('복사하지 못했어요. 값을 길게 눌러 직접 복사해 주세요.', true)));
+ui.tPanel.addEventListener('click', e => { const b = e.target.closest('button[data-open]'); if (b) teacherOpen(Number(b.dataset.open)); });
+ui.tClose.addEventListener('click', teacherCloseNow);
+ui.tToday.addEventListener('click', teacherToday);
+ui.tAuto.addEventListener('click', () => writeAccess({override:null}));
+ui.tSave.addEventListener('click', saveSchedule);
+ui.tOut.addEventListener('click', async () => { try { const {auth} = await firebase(); await auth.signOut(); } catch {} location.reload(); });
+
 // ─── 버튼과 키 ───
 ui.startForm.addEventListener('submit', e => { e.preventDefault(); startGame(); });
 ui.levelSeg.addEventListener('click', e => { const b = e.target.closest('button[data-level]'); if (b) { setLevel(b.dataset.level); saveSettings(); } });
@@ -1382,7 +1686,7 @@ ui.soundBtn.addEventListener('click', () => {
   soundLabel(); saveSettings();
 });
 document.addEventListener('keydown', e => {
-  if (ui.board.open) return;
+  if (ui.board.open || ui.teacher.open) return;
   if (e.key === 'Escape') { if (G.mode === 'paused') resumeGame(); else pauseGame(); }
   else if ((e.key === ' ' || e.key === 'Enter') && G.mode === 'brief' && G.briefT > .4) { e.preventDefault(); beginPlay(); }
 });
@@ -1434,9 +1738,10 @@ function boot(data){
   ro.observe(ui.arena);
   document.fonts?.load(`20px ${FONT}`).catch(() => {});
   hudIdle();
+  startHours();
   requestAnimationFrame(frame);
 }
-if (DEBUG) window.__ipche = {state:() => G, fx, KINDS, PALETTES, MISSIONS, HEROES, startGame, finish, slice, openBoard, records};
+if (DEBUG) window.__ipche = {state:() => G, fx, KINDS, PALETTES, MISSIONS, HEROES, startGame, finish, slice, openBoard, records, accessState, hours:() => HR, serverNow, teacherLogin};
 window.claude?.hot?.snapshot?.(() => ({settings:{name:ui.nameInput.value, level:selLevel, sound:Sound.on}}));
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data ?? {});

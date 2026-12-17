@@ -24,7 +24,7 @@ function serve(port, rewrite) {
     res.end(ext === '.html' ? rewrite(fs.readFileSync(file, 'utf8')) : fs.readFileSync(file));
   }).listen(port, '127.0.0.1');
 }
-async function setup(browser, { blockSdk = false, blockFirestore = false } = {}) {
+async function setup(browser, { blockSdk = false, query = '' } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 780 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const logs = [];
@@ -35,8 +35,7 @@ async function setup(browser, { blockSdk = false, blockFirestore = false } = {})
     const file = SDK + new URL(route.request().url()).pathname.split('/').pop();
     await route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: fs.readFileSync(file) });
   });
-  if (blockFirestore) await page.route('http://127.0.0.1:8080/**', route => route.abort());
-  await page.goto(BASE + '?debug&emulator=127.0.0.1', { waitUntil: 'load' });
+  await page.goto(BASE + '?debug&emulator=127.0.0.1' + query, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__ipche);
   return { ctx, page, logs };
 }
@@ -65,6 +64,26 @@ async function waitStatus(page, want, ms = 15000, exact = false) {
   }
   return page.locator('#boardStatus').textContent();
 }
+// 에뮬레이터 관리자 권한(규칙 무시)으로 게임 시간 설정을 바꿔요. 선생님 화면에서 바꾸는 것과 같은 문서예요.
+const OWNER = 'http://127.0.0.1:8080/v1/projects/demo-ipche/databases/(default)/documents/';
+const restVal = v => v instanceof Date ? { timestampValue: v.toISOString() }
+  : Number.isInteger(v) ? { integerValue: String(v) }
+  : typeof v === 'string' ? { stringValue: v }
+  : Array.isArray(v) ? { arrayValue: { values: v.map(restVal) } }
+  : { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, restVal(x)])) } };
+async function owner(method, docPath, data) {
+  const r = await fetch(OWNER + docPath, { method, headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: data ? JSON.stringify({ fields: restVal(data).mapValue.fields }) : undefined });
+  if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error(method + ' ' + docPath + ' ' + r.status + ' ' + await r.text());
+}
+const at = m => new Date(Date.now() + m * 60e3);
+const access = (over = {}) => owner('PATCH', 'config/access', { days: [], windows: [], updatedAt: new Date(), updatedBy: 'test', ...over });
+const openFor = m => access({ override: { mode: 'open', since: at(0), until: at(m) } });
+async function waitFor(page, fn, arg, ms = 15000) {
+  try { await page.waitForFunction(fn, arg, { timeout: ms, polling: 150 }); return true; } catch { return false; }
+}
+const hoursMsg = page => page.locator('#hoursMsg').textContent();
+const goEnabled = page => page.locator('#goBtn').isEnabled();
 const rows = page => page.$$eval('#boardRows tr', trs => trs.map(tr => [...tr.children].map(td => td.textContent.trim())));
 
 (async () => {
@@ -73,12 +92,114 @@ const rows = page => page.$$eval('#boardRows tr', trs => trs.map(tr => [...tr.ch
   const server = serve(8766, html => html.replace(CONFIG_RE, CONFIG));
   const browser = await chromium.launch();
 
+  // 0) 게임 시간
+  await owner('DELETE', 'config/access');
+  const h = await setup(browser);
+  let ok = await waitFor(h.page, () => document.getElementById('hoursMsg').textContent.includes('선생님이 열어'));
+  check('no config: closed, start button disabled', ok && !(await goEnabled(h.page)), await hoursMsg(h.page));
+  await h.page.screenshot({ path: SHOTS + 'o0-closed.png' });
+  await h.page.fill('#nameInput', '3번 닫힘');
+  await h.page.locator('#startForm').evaluate(f => f.requestSubmit());
+  await sleep(300);
+  check('closed: submitting does not start', await h.page.evaluate(() => window.__ipche.state().mode === 'title'));
+  await openFor(40);
+  ok = await waitFor(h.page, () => !document.getElementById('goBtn').disabled);
+  check('teacher opens: student screen opens at once', ok && (await hoursMsg(h.page)).includes('까지 할 수 있어요'), await hoursMsg(h.page));
+  const k = new Date(Date.now() + 9 * 3600e3), today = k.getUTCDay() || 7, m = k.getUTCHours() * 60 + k.getUTCMinutes();
+  await access({ days: [today % 7 + 1], windows: [{ start: 740, end: 790 }] });
+  ok = await waitFor(h.page, () => document.getElementById('hoursMsg').textContent.includes('다음 열림'));
+  check('schedule closed: shows next opening', ok && (await hoursMsg(h.page)).includes('내일 12:20') && !(await goEnabled(h.page)), await hoursMsg(h.page));
+  if (m >= 5 && m < 1400) {
+    await access({ days: [today], windows: [{ start: m - 5, end: m + 30 }] });
+    ok = await waitFor(h.page, () => !document.getElementById('goBtn').disabled);
+    check('schedule open now: can start', ok, await hoursMsg(h.page));
+  }
+  // 하던 판 도중 닫히고 10분이 지나면 기록 거절
+  await openFor(40);
+  await waitFor(h.page, () => !document.getElementById('goBtn').disabled);
+  await start(h.page, '4번 늦음');
+  check('open: game starts', await h.page.evaluate(() => window.__ipche.state().mode !== 'title'));
+  await access({ override: { mode: 'open', since: at(-60), until: at(-15) } });
+  await sleep(1200);
+  check('closing mid-game keeps the game going', await h.page.evaluate(() => ['brief', 'play', 'between'].includes(window.__ipche.state().mode)));
+  await playTo(h.page, 100);
+  let r = await waitRank(h.page, '게임 시간이 지나서');
+  check('late score rejected with game-time message', r.t.includes('게임 시간이 지나서 순위표에는 올리지 못했어요'), r.t);
+  check('again button disabled when closed', !(await h.page.locator('#againBtn').isEnabled()));
+  await h.page.click('#homeBtn');
+  check('closed: board still opens', await h.page.locator('#boardBtn').isEnabled());
+  await access({ override: { mode: 'open', since: at(-60), until: at(-5) } });
+  await sleep(800);
+  check('closed 5 min ago: start blocked', !(await goEnabled(h.page)), await hoursMsg(h.page));
+  // 늦은 기록이 거절될 때의 403·permission-denied 로그는 예상된 것이라 빼고 봐요
+  const unexpected = h.logs.filter(x => !/permission-denied|PERMISSION_DENIED|403 \(Forbidden\)|FirebaseError|evaluation error|false for 'create'/.test(x));
+  check('no errors (hours)', unexpected.length === 0, unexpected.join(' | '));
+  await h.ctx.close();
+
+  // 0-2) 선생님 화면 (?teacher). Google 팝업은 apis.google.com 이 필요해서, 시험에서는 가짜 Google 계정으로 로그인해요.
+  await owner('DELETE', 'config/access');
+  const stu = await setup(browser);
+  const tp = await setup(browser, { query: '&teacher' });
+  ok = await waitFor(tp.page, () => !document.getElementById('tLogin').hidden);
+  check('teacher: dialog asks for Google login', ok && await tp.page.locator('#teacher').isVisible());
+  await tp.page.evaluate(t => window.__ipche.teacherLogin(t), JSON.stringify({ sub: 'teacher-' + Date.now(), email: 'teacher@example.com', email_verified: true }));
+  ok = await waitFor(tp.page, () => !document.getElementById('tSignup').hidden);
+  const tuid = (await tp.page.locator('#tUid').textContent()).trim();
+  check('teacher: unregistered account shows uid to register', ok && tuid.length > 10, tuid);
+  await tp.page.screenshot({ path: SHOTS + 't1-signup.png' });
+  await owner('PATCH', 'admins/' + tuid, { name: '담임' });
+  await tp.page.click('#teacherClose');
+  await tp.page.click('#teacherBtn');
+  ok = await waitFor(tp.page, () => !document.getElementById('tPanel').hidden);
+  const tNow = () => tp.page.locator('#tNow').textContent();
+  check('teacher: registered account sees controls', ok && (await tNow()).includes('설정 없음'), await tNow());
+  const saved = () => waitFor(tp.page, () => document.getElementById('tMsg').textContent.includes('저장했어요'));
+  const stuOpen = want => waitFor(stu.page, w => document.getElementById('goBtn').disabled === !w, want);
+  await tp.page.click('button[data-open="40"]');
+  ok = await saved() && await stuOpen(true);
+  check('teacher: [40분 열기] opens student screen', ok && (await tNow()).includes('열림 (선생님'), await tNow());
+  await tp.page.screenshot({ path: SHOTS + 't2-panel.png' });
+  await tp.page.evaluate(() => { document.getElementById('tMsg').textContent = ''; });
+  await tp.page.click('#tClose');
+  ok = await saved() && await stuOpen(false);
+  check('teacher: [지금 닫기] closes student screen', ok && (await tNow()).includes('닫힘'), await tNow());
+  if (m >= 5 && m < 1400) {
+    const hhmm = x => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+    await tp.page.evaluate(() => { document.getElementById('tMsg').textContent = ''; });
+    await tp.page.check(`#tDays input[value="${today}"]`);
+    const ins = tp.page.locator('#tWins input');
+    await ins.nth(0).fill(hhmm(m - 5)); await ins.nth(1).fill(hhmm(m + 30));
+    await tp.page.click('#tSave');
+    ok = await saved() && await stuOpen(true);
+    check('teacher: saving schedule that covers now opens', ok && (await tNow()).includes('열림 (시간표'), await tNow());
+    await tp.page.evaluate(() => { document.getElementById('tMsg').textContent = ''; });
+    await tp.page.click('#tClose');
+    ok = await saved() && await stuOpen(false);
+    check('teacher: [지금 닫기] during schedule closes', ok && (await tNow()).includes('닫힘 (선생님)'), await tNow());
+    await tp.page.evaluate(() => { document.getElementById('tMsg').textContent = ''; });
+    await tp.page.click('#tAuto');
+    ok = await saved() && await stuOpen(true);
+    check('teacher: [시간표대로] reopens by schedule', ok && (await tNow()).includes('열림 (시간표'), await tNow());
+  }
+  await tp.page.evaluate(() => { document.getElementById('tMsg').textContent = ''; });
+  await tp.page.click('#tToday');
+  ok = await saved() && await stuOpen(false);
+  check('teacher: [오늘은 닫기] closes', ok && (await tNow()).includes('닫힘 (선생님)'), await tNow());
+  await tp.page.evaluate(() => { document.getElementById('tMsg').textContent = ''; });
+  await tp.page.locator('#tWins input').nth(0).fill('13:00');
+  await tp.page.locator('#tWins input').nth(1).fill('12:00');
+  await tp.page.click('#tSave');
+  check('teacher: start after end is refused on screen', (await tp.page.locator('#tMsg').textContent()).includes('확인해 주세요'));
+  check('no errors (teacher)', [...stu.logs, ...tp.logs].filter(x => !/apis\.google|ERR_TUNNEL|gapi/.test(x)).length === 0, [...stu.logs, ...tp.logs].join(' | '));
+  await stu.ctx.close(); await tp.ctx.close();
+  await openFor(120);
+
   // 1) 정상 연결
   const { ctx, page, logs } = await setup(browser);
   const name = `${Math.floor(Math.random() * 90 + 10)}번 온라인`;
   await start(page, name);
   await playTo(page, 321);                       // 쉬움 하트 5개 보너스 +100 → 421점
-  let r = await waitRank(page, '올렸어요');
+  r = await waitRank(page, '올렸어요');
   check('first score uploaded', r.t.includes('온라인 순위표에 올렸어요'), `${r.t} (${r.ms}ms)`);
   await page.screenshot({ path: SHOTS + 'o1-result.png' });
 
@@ -124,20 +245,20 @@ const rows = page => page.$$eval('#boardRows tr', trs => trs.map(tr => [...tr.ch
   await other.ctx.close();
   await ctx.close();
 
-  // 2) SDK가 막힌 학교망
+  // 2) SDK가 막힌 학교망: 게임 시간을 확인할 수 없어 시작은 막히고, 순위표는 이 기기 기록으로
   const b = await setup(browser, { blockSdk: true });
-  await start(b.page, '1번 막힘', 'normal');
-  await playTo(b.page, 200);
-  r = await waitRank(b.page, '이 기기에만');
-  check('blocked SDK falls back to local', r.t.includes('이 기기에만 저장했어요'), `${r.t} (${r.ms}ms)`);
-  await b.page.click('#resBoardBtn');
+  ok = await waitFor(b.page, () => document.getElementById('hoursMsg').textContent.includes('연결이 안 돼서'), null, 20000);
+  check('blocked SDK: start blocked with connection message', ok && !(await goEnabled(b.page)), await hoursMsg(b.page));
+  await b.page.click('#boardBtn');
   st = await waitStatus(b.page, '이 기기 기록을 보여 줘요');
   check('board falls back when SDK blocked', st.includes('온라인 연결이 안 돼서'), st);
   await b.ctx.close();
 
-  // 3) Firestore 서버가 응답하지 않을 때 (시간 제한 확인)
-  const c = await setup(browser, { blockFirestore: true });
+  // 3) 판 도중 Firestore 서버가 응답하지 않을 때 (시간 제한 확인)
+  const c = await setup(browser);
+  await waitFor(c.page, () => !document.getElementById('goBtn').disabled);
   await start(c.page, '2번 느림', 'normal');
+  await c.page.route('http://127.0.0.1:8080/**', route => route.abort());
   await playTo(c.page, 200);
   r = await waitRank(c.page, '이 기기에만', 25000);
   check('unreachable Firestore times out', r.t.includes('이 기기에만 저장했어요') && r.ms < 20000, `${r.t} (${r.ms}ms)`);

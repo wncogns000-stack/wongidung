@@ -6,16 +6,86 @@ rules_version = '2';
 //   기록 이름: 익명 로그인 uid + '_' + 번호 이름을 16진수로 바꾼 글자
 // 게임에 들어온 사람(익명 로그인)만 순위표를 볼 수 있고, 자기 기록만 올릴 수 있어요.
 // 이미 있는 기록은 점수가 더 높을 때만 바꿀 수 있고, 아무도 지울 수 없어요(선생님은 콘솔에서 지울 수 있어요).
+// 게임 시간(config/access)이 닫혀 있으면 기록을 올릴 수 없어요. 닫힌 뒤 10분까지는 하던 판의 기록을 받아요.
+// 게임 시간은 admins 에 uid가 등록된 선생님만 바꿀 수 있어요. admins 는 Firebase 콘솔에서만 만들어요.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     match /boards/{level}/scores/{entry} {
       allow read: if request.auth != null;
-      allow create: if validScore(level, entry);
-      allow update: if validScore(level, entry)
+      allow create: if validScore(level, entry) && isOpenNow();
+      allow update: if validScore(level, entry) && isOpenNow()
         && resource.data.uid == request.auth.uid
         && request.resource.data.score > resource.data.score;
       allow delete: if false;
+    }
+
+    match /config/access {
+      allow read: if request.auth != null;
+      allow create, update: if isAdmin() && validConfig();
+      allow delete: if false;
+    }
+
+    // 선생님 등록: 문서 ID = 선생님 Google 계정 uid. 게임에서는 만들 수 없고 콘솔에서만 만들어요.
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // ── 게임 시간 ──
+    // days: 여는 요일 1=월 … 7=일 · windows: 여는 시간 {start, end} (자정부터의 분, 한국 시간)
+    // override: 선생님 조작 {mode:'open'|'closed', since, until}. until 전까지 시간표보다 먼저 봐요.
+    function validConfig() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['days', 'windows', 'override', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['days', 'windows', 'updatedAt', 'updatedBy'])
+        && d.days is list && d.days.size() <= 7 && d.days.hasOnly([1, 2, 3, 4, 5, 6, 7])
+        && d.windows is list && d.windows.size() <= 4
+        && validWindow(d.windows, 0) && validWindow(d.windows, 1) && validWindow(d.windows, 2) && validWindow(d.windows, 3)
+        && (!('override' in d) || validOverride(d.override))
+        && d.updatedAt == request.time
+        && d.updatedBy == request.auth.uid;
+    }
+    function validWindow(w, i) {
+      return w.size() <= i || (w[i] is map
+        && w[i].keys().hasOnly(['start', 'end']) && w[i].keys().hasAll(['start', 'end'])
+        && w[i].start is int && w[i].end is int
+        && w[i].start >= 0 && w[i].start < w[i].end && w[i].end <= 1440);
+    }
+    function validOverride(o) {
+      return o is map
+        && o.keys().hasOnly(['mode', 'since', 'until']) && o.keys().hasAll(['mode', 'since', 'until'])
+        && o.mode in ['open', 'closed']
+        && o.since is timestamp && o.until is timestamp;
+    }
+    function isOpenNow() {
+      let path = /databases/$(database)/documents/config/access;
+      return exists(path) && openBy(get(path).data);
+    }
+    function openBy(c) {
+      let o = c.get('override', null);
+      let grace = duration.value(10, 'm');
+      // 선생님이 닫은 동안: 닫은 뒤 10분까지만 하던 판의 기록을 받아요
+      return (o != null && o.mode == 'closed' && request.time < o.until)
+          ? request.time < o.since + grace
+        // 선생님이 연 동안(+ 끝난 뒤 10분)
+        : (o != null && o.mode == 'open' && request.time < o.until + grace)
+          || bySchedule(c);
+    }
+    function bySchedule(c) {
+      let k = request.time + duration.value(9, 'h');  // 한국 시간
+      let m = k.hours() * 60 + k.minutes();
+      let w = c.windows;
+      return c.days is list && w is list && k.dayOfWeek() in c.days
+        && (inWindow(w, 0, m) || inWindow(w, 1, m) || inWindow(w, 2, m) || inWindow(w, 3, m));
+    }
+    function inWindow(w, i, m) {
+      return w.size() > i && w[i].start <= m && m < w[i].end + 10;
     }
 
     function validScore(level, entry) {
